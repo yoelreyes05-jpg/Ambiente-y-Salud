@@ -46,6 +46,45 @@ router.get("/", async (req, res) => {
   res.json(data);
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// ELIMINAR UNA PLANTA
+//
+// La planta se da de baja (activo = false): desaparece de la lista de plantas,
+// del portal del hotel, de la app del técnico y de los selectores. Sus puntos,
+// inspecciones, firmas y cronograma se conservan, para que el historial siga
+// sirviendo en auditorías y para poder restaurarla si se eliminó por error.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// GET /sitios/eliminadas — las plantas dadas de baja (para restaurarlas)
+router.get("/eliminadas", requireRol("operaciones"), async (req, res) => {
+  const { data, error } = await supabase
+    .from("asa_sitios")
+    .select("id, nombre, direccion, tipo_sitio, asa_clientes(razon_social, nombre_contacto)")
+    .eq("activo", false)
+    .order("nombre");
+  if (error) return res.status(500).json({ error: true, mensaje: error.message });
+  res.json(data || []);
+});
+
+// DELETE /sitios/:id — dar de baja la planta
+router.delete("/:id", requireRol("operaciones"), async (req, res) => {
+  if (!exigirSitioPermitido(req, res, req.params.id)) return;
+  const { data, error } = await supabase.from("asa_sitios").update({ activo: false }).eq("id", req.params.id).select("id, nombre").maybeSingle();
+  if (error) return res.status(500).json({ error: true, mensaje: error.message });
+  if (!data) return res.status(404).json({ error: true, mensaje: "Esa planta no existe" });
+  logAccion(req, { accion: "eliminar", modulo: "sitios", registroId: data.id, descripcion: `Planta ${data.nombre} eliminada (dada de baja)` });
+  res.json({ ok: true, id: data.id, nombre: data.nombre });
+});
+
+// POST /sitios/:id/restaurar — volver a activar una planta eliminada
+router.post("/:id/restaurar", requireRol("operaciones"), async (req, res) => {
+  const { data, error } = await supabase.from("asa_sitios").update({ activo: true }).eq("id", req.params.id).select("id, nombre").maybeSingle();
+  if (error) return res.status(500).json({ error: true, mensaje: error.message });
+  if (!data) return res.status(404).json({ error: true, mensaje: "Esa planta no existe" });
+  logAccion(req, { accion: "actualizar", modulo: "sitios", registroId: data.id, descripcion: `Planta ${data.nombre} restaurada` });
+  res.json({ ok: true, id: data.id, nombre: data.nombre });
+});
+
 // GET /sitios/:id — ficha del hotel con su avance del día
 router.get("/:id", async (req, res) => {
   const { id } = req.params;

@@ -1562,6 +1562,7 @@ async function viewPlantas(content) {
       </div>
       <div class="toolbar">
         <input type="search" id="buscar-planta" placeholder="Buscar por nombre de planta o cliente…" />
+        ${puedeEliminarPlanta() ? `<button class="btn btn-sm" id="btn-plantas-eliminadas" title="Plantas eliminadas: restaurarlas">♻ Plantas eliminadas</button>` : ""}
       </div>
       <div id="plantas-lista"><div class="center-msg">Cargando…</div></div>
     </div>`;
@@ -1597,6 +1598,7 @@ async function viewPlantas(content) {
               ${habs}
             </div>
             <div class="planta-dir">${esc(p.direccion || "")}</div>
+            ${puedeEliminarPlanta() ? `<button class="btn btn-sm planta-eliminar" data-eliminar="${p.id}" title="Eliminar esta planta">🗑 Eliminar</button>` : ""}
           </div>`;
       })
       .join("")}</div>`;
@@ -1604,8 +1606,14 @@ async function viewPlantas(content) {
     $$(".planta-card").forEach((c) =>
       c.addEventListener("click", () => abrirPlanta(c.dataset.id))
     );
+    $$("[data-eliminar]").forEach((btn) => btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const planta = plantas.find((x) => x.id === btn.dataset.eliminar);
+      if (planta) modalEliminarPlanta(planta, () => navigate("plantas"));
+    }));
   }
   pintar();
+  $("#btn-plantas-eliminadas")?.addEventListener("click", () => modalPlantasEliminadas(() => navigate("plantas")));
 
   $("#btn-exportar-todos").addEventListener("click", (e) => exportarPuntosExcel({}, e.currentTarget));
   $("#btn-puntos-gps")?.addEventListener("click", () => modalPuntosGps(() => navigate("plantas")));
@@ -1619,6 +1627,67 @@ async function viewPlantas(content) {
     clearTimeout(t);
     t = setTimeout(() => pintar(e.target.value.trim()), 250);
   });
+}
+
+// Eliminar plantas: administración y operaciones (lo mismo que exige el servidor)
+const puedeEliminarPlanta = () => typeof USUARIO !== "undefined" && ["admin", "operaciones"].includes(USUARIO?.rol);
+
+// Eliminar = dar de baja: desaparece de todo, pero el historial se guarda y
+// se puede restaurar desde "Plantas eliminadas".
+function modalEliminarPlanta(planta, alTerminar) {
+  openModal({
+    title: `Eliminar ${planta.nombre}`,
+    bodyHTML: `
+      <p>La planta <strong>${esc(planta.nombre)}</strong> deja de aparecer en la lista de plantas, en el portal del hotel,
+        en la app del técnico y en los cronogramas.</p>
+      <p class="text-muted">Sus puntos de control, inspecciones, fotos, firmas y cronograma <strong>no se borran</strong>:
+        si fue un error, se restaura desde <em>♻ Plantas eliminadas</em> y vuelve con todo.</p>
+      <div class="campo"><span>Para confirmar escribe <strong>BORRAR</strong></span>
+        <input name="confirmar" id="conf-borrar-planta" autocomplete="off" placeholder="BORRAR"></div>`,
+    submitLabel: "Eliminar planta",
+    onMount() {
+      const b = $("#asa-modal-submit");
+      b.classList.add("btn-danger");
+      b.disabled = true;
+      $("#conf-borrar-planta").addEventListener("input", (e) => { b.disabled = e.target.value.trim().toUpperCase() !== "BORRAR"; });
+      $("#conf-borrar-planta").focus();
+    },
+    async onSubmit(fd) {
+      if (String(fd.get("confirmar") || "").trim().toUpperCase() !== "BORRAR") throw new Error("Escribe BORRAR para confirmar");
+      await api(`/sitios/${planta.id}`, { method: "DELETE" });
+      closeModal();
+      toast(`${planta.nombre} eliminada. Se puede restaurar desde Plantas eliminadas.`);
+      alTerminar?.();
+    },
+  });
+}
+
+async function modalPlantasEliminadas(alTerminar) {
+  let lista;
+  try { lista = await get("/sitios/eliminadas"); } catch (e) { return toast(e.message, true); }
+  openModal({
+    title: "Plantas eliminadas",
+    bodyHTML: lista.length
+      ? `<p class="text-muted">Al restaurar una planta vuelve con sus puntos, inspecciones y cronograma.</p>
+         <table class="data"><thead><tr><th>Planta</th><th>Cliente</th><th></th></tr></thead><tbody>
+         ${lista.map((p) => `<tr><td><strong>${esc(p.nombre)}</strong><div class="text-muted">${esc(p.direccion || "")}</div></td>
+           <td>${esc(p.asa_clientes?.razon_social || p.asa_clientes?.nombre_contacto || "")}</td>
+           <td><button class="btn btn-sm" data-restaurar="${p.id}">♻ Restaurar</button></td></tr>`).join("")}
+         </tbody></table>`
+      : `<div class="center-msg">No hay plantas eliminadas.</div>`,
+    onMount(o) {
+      o.querySelectorAll("[data-restaurar]").forEach((b) => b.addEventListener("click", async () => {
+        b.disabled = true;
+        try {
+          const r = await post(`/sitios/${b.dataset.restaurar}/restaurar`, {});
+          closeModal();
+          toast(`${r.nombre} restaurada`);
+          alTerminar?.();
+        } catch (e) { b.disabled = false; toast(e.message, true); }
+      }));
+    },
+  });
+  $(".modal-foot")?.remove();
 }
 
 // "hotel" → "Hotel". Usa la lista de admin.js si está; si no, solo la inicial en mayúscula.
