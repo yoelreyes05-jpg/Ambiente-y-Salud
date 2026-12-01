@@ -1424,11 +1424,12 @@ router.get("/excel", async (req, res) => {
   const [sitio, puntos, inspecciones, hallazgos] = await Promise.all([
     supabase.from("asa_sitios").select("*, asa_clientes(razon_social, nombre_contacto)").eq("id", sitio_id).maybeSingle(),
     traerTodoComoRespuesta(() => supabase.from("asa_v_puntos_estado").select("*").eq("sitio_id", sitio_id).order("id")),
-    supabase
+    // Todas las del período, de a 1000 (Supabase no entrega más de 1000 por consulta)
+    traerTodoComoRespuesta(() => supabase
       .from("asa_inspecciones")
       .select(`
-        fecha, fecha_local, estado_punto, nivel_actividad, notas, metodo_acceso,
-        asa_puntos_control(codigo_visible, nombre, numero_habitacion, asa_tipos_punto(nombre)),
+        id, punto_id, fecha, fecha_local, estado_punto, nivel_actividad, notas, metodo_acceso, motivo_no_realizado,
+        asa_puntos_control(codigo_visible, nombre, numero_habitacion, asa_tipos_punto(nombre, codigo)),
         asa_areas(nombre),
         asa_empleados(nombre_completo)
       `)
@@ -1436,7 +1437,7 @@ router.get("/excel", async (req, res) => {
       .gte("fecha_local", desde)
       .lte("fecha_local", hasta)
       .order("fecha", { ascending: false })
-      .limit(20000),
+      .order("id")),
     supabase.from("asa_hallazgos").select("*, asa_areas(nombre), asa_puntos_control(codigo_visible)").eq("sitio_id", sitio_id),
   ]);
 
@@ -1513,6 +1514,60 @@ router.get("/excel", async (req, res) => {
       fila.getCell("actividad").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFECACA" } };
       fila.getCell("actividad").font = { bold: true, color: { argb: "FFB91C1C" } };
     }
+  }
+
+  // ── Hoja: Habitaciones por mes ──
+  // Una fila por habitación de la planta y, por cada mes del período, cuántas
+  // veces se hizo y en qué días. Responde "qué habitaciones se hicieron en
+  // octubre y noviembre" sin tener que contar a mano en la hoja de inspecciones.
+  const MESES_X = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+  const meses = [];
+  for (let [y, m] = desde.slice(0, 7).split("-").map(Number); `${y}-${String(m).padStart(2, "0")}` <= hasta.slice(0, 7); m === 12 ? (y++, m = 1) : m++) {
+    meses.push(`${y}-${String(m).padStart(2, "0")}`);
+    if (meses.length > 24) break;
+  }
+  const habs = (puntos.data || []).filter((pt) => pt.tipo_codigo === "habitacion");
+  if (habs.length) {
+    const hechasPorPunto = new Map(); // punto → mes → [días]
+    for (const x of inspecciones.data || []) {
+      if (x.motivo_no_realizado || x.asa_puntos_control?.asa_tipos_punto?.codigo !== "habitacion") continue;
+      const dia = x.fecha_local || String(x.fecha).slice(0, 10);
+      if (!hechasPorPunto.has(x.punto_id)) hechasPorPunto.set(x.punto_id, new Map());
+      const pm = hechasPorPunto.get(x.punto_id);
+      if (!pm.has(dia.slice(0, 7))) pm.set(dia.slice(0, 7), []);
+      pm.get(dia.slice(0, 7)).push(Number(dia.slice(8, 10)));
+    }
+    const hm = wb.addWorksheet("Habitaciones por mes");
+    const nombreMes = (k) => `${MESES_X[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`;
+    encabezar(hm, [
+      { header: "Área", key: "area", width: 26 },
+      { header: "Habitación", key: "hab", width: 12 },
+      ...meses.flatMap((k) => [
+        { header: `${nombreMes(k)} · veces`, key: `n${k}`, width: 12 },
+        { header: `${nombreMes(k)} · días`, key: `d${k}`, width: 18 },
+      ]),
+      { header: "Hecha en todos los meses", key: "todos", width: 14 },
+    ]);
+    const natural = (a, b) => String(a || "").localeCompare(String(b || ""), "es", { numeric: true });
+    const ordenadas = [...habs].sort((a, b) => natural(a.area_nombre, b.area_nombre) || natural(a.numero_habitacion || a.codigo_visible, b.numero_habitacion || b.codigo_visible));
+    const totalMes = Object.fromEntries(meses.map((k) => [k, 0]));
+    for (const h of ordenadas) {
+      const pm = hechasPorPunto.get(h.id) || new Map();
+      const fila = { area: h.area_nombre || "", hab: h.numero_habitacion || h.codigo_visible || "" };
+      for (const k of meses) {
+        const d = [...new Set(pm.get(k) || [])].sort((a, b) => a - b);
+        fila[`n${k}`] = (pm.get(k) || []).length;
+        fila[`d${k}`] = d.join(", ");
+        if (d.length) totalMes[k]++;
+      }
+      fila.todos = meses.every((k) => (pm.get(k) || []).length) ? "Sí" : "No";
+      const r2 = hm.addRow(fila);
+      for (const k of meses) if (!fila[`n${k}`]) r2.getCell(`n${k}`).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFDECEA" } };
+    }
+    const pie = hm.addRow({ area: "Habitaciones hechas", hab: `${habs.length} en total`, ...Object.fromEntries(meses.map((k) => [`n${k}`, totalMes[k]])) });
+    pie.font = { bold: true };
+    r.addRow(["", ""]);
+    for (const k of meses) r.addRow([`Habitaciones hechas en ${nombreMes(k)}`, `${totalMes[k]} de ${habs.length}`]);
   }
 
   // ── Hoja 3: Puntos de control ──

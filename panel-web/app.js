@@ -2153,11 +2153,37 @@ function hoyLocal() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" });
 }
 
-async function descargarExcel(sitioId, nombrePlanta) {
+// Historial en Excel con el período que se elija (por defecto: desde el 1 del
+// mes anterior hasta hoy, para ver el mes pasado y el actual completos).
+function descargarExcel(sitioId, nombrePlanta) {
+  const hoy = hoyLocal();
+  const [y, m] = hoy.split("-").map(Number);
+  const ini = m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, "0")}-01`;
+  openModal({
+    title: `Historial de ${nombrePlanta}`,
+    bodyHTML: `
+      <p class="text-muted">Excel con todas las inspecciones del período y la hoja <strong>Habitaciones por mes</strong>:
+        cada habitación con cuántas veces y qué días se hizo en cada mes.</p>
+      <div class="form-row">
+        <div class="form-group"><label>Desde</label><input type="date" name="desde" value="${ini}" required /></div>
+        <div class="form-group"><label>Hasta</label><input type="date" name="hasta" value="${hoy}" required /></div>
+      </div>`,
+    submitLabel: "Descargar Excel",
+    async onSubmit(fd) {
+      const desde = fd.get("desde"), hasta = fd.get("hasta");
+      if (!desde || !hasta || desde > hasta) throw new Error("Revisa las fechas");
+      $("#asa-modal-submit").textContent = "Generando…";
+      await bajarHistorialExcel(sitioId, nombrePlanta, desde, hasta);
+      closeModal();
+    },
+  });
+}
+
+async function bajarHistorialExcel(sitioId, nombrePlanta, desde, hasta) {
   // El endpoint devuelve el .xlsx como binario, así que no pasa por api()
   // (que espera JSON). Se pide con fetch directo y el token en la cabecera.
   try {
-    const res = await fetch(`${CONFIG.API_BASE}/reportes/excel?sitio_id=${sitioId}`, {
+    const res = await fetch(`${CONFIG.API_BASE}/reportes/excel?${new URLSearchParams({ sitio_id: sitioId, desde, hasta })}`, {
       headers: { Authorization: `Bearer ${TOKEN}` },
     });
     if (!res.ok) throw new Error(`El servidor respondió ${res.status}`);
@@ -2165,7 +2191,7 @@ async function descargarExcel(sitioId, nombrePlanta) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `historial-${nombrePlanta.replace(/\s+/g, "-").toLowerCase()}.xlsx`;
+    a.download = `historial-${nombrePlanta.replace(/\s+/g, "-").toLowerCase()}-${desde}-a-${hasta}.xlsx`;
     a.click();
     URL.revokeObjectURL(url);
   } catch (e) {
