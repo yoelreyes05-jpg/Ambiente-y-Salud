@@ -586,3 +586,36 @@ details.ar-plegable[open]>summary{margin-bottom:10px}
 .cr-productos{font-size:13px;margin:6px 0 8px;line-height:1.9}
 .cr-prod{display:inline-block;background:#eef2ff;border-radius:8px;padding:1px 8px;margin-right:4px}
 .cr-prod small{color:var(--suave)}
+
+/* ── Historial impreso: por área y por fecha ─────────────────────────────*/
+.imp-hist{font-size:11.5px}
+.imp-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:0 0 14px}
+.imp-kpis div{border:1px solid #d6dce8;border-radius:8px;padding:7px 10px}
+.imp-kpis b{display:block;font-size:20px;color:#24407C;line-height:1.1}
+.imp-kpis span{font-size:10.5px;color:#5b6474}
+.imp-kpis .alerta b{color:#b45309}.imp-kpis .mal b{color:#b91c1c}
+.imp-h2{font-size:14px;color:#24407C;margin:16px 0 6px;padding-bottom:3px;border-bottom:1.5px solid #d6dce8}
+.imp-t{width:100%;border-collapse:collapse;font-size:10.8px}
+.imp-t th{background:#EAF0F8;color:#24407C;text-align:left;font-weight:700;padding:4px 6px;border-bottom:1px solid #c9d3e3}
+.imp-t td{padding:3.5px 6px;border-bottom:1px solid #e6eaf1;vertical-align:top}
+.imp-t .c{text-align:center}.imp-t .nw{white-space:nowrap}
+.imp-t tr.sin td{background:#fdecea;color:#8b1d1d}
+.imp-t tr.tot td{font-weight:700;background:#F5F7FB}
+.imp-sub{color:#5b6474;font-size:10px}
+.imp-nota{color:#5b6474;font-size:10px;margin:4px 0 0}
+.imp-m{display:inline-block;border-radius:999px;padding:0 7px;font-size:9.8px;font-weight:700;white-space:nowrap}
+.imp-m.ok{background:#e7f4ea;color:#2e7d32}.imp-m.alerta{background:#fff3d6;color:#b45309}.imp-m.nopudo{background:#fdecea;color:#b91c1c}
+.imp-bloque{margin:0 0 12px}
+.imp-area-cab{display:flex;justify-content:space-between;gap:10px;background:#24407C;color:#fff;font-weight:700;font-size:12px;padding:5px 9px;border-radius:6px 6px 0 0}
+.imp-area-cab span:last-child{font-weight:500;font-size:10.5px;opacity:.9}
+.imp-serv{table-layout:fixed}
+.imp-serv th:nth-child(1){width:11%}.imp-serv th:nth-child(2){width:12%}.imp-serv th:nth-child(3){width:31%}
+.imp-serv th:nth-child(4){width:14%}.imp-serv th:nth-child(5){width:12%}.imp-serv th:nth-child(6){width:14%}.imp-serv th:nth-child(7){width:6%}
+.imp-serv td{overflow-wrap:anywhere}
+@media print{
+  #area-impresion .imp-area-cab{break-after:avoid;page-break-after:avoid}
+  #area-impresion .imp-h2{break-after:avoid;page-break-after:avoid}
+  #area-impresion .imp-salto{break-before:page;page-break-before:always}
+  #area-impresion .imp-t thead{display:table-header-group}
+  html,body{background:#fff !important}
+}

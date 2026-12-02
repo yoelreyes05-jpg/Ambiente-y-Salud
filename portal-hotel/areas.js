@@ -140,7 +140,7 @@ async function cargarArea(areas) {
   servicios = Array.isArray(servicios) ? servicios : servicios.inspecciones || [];
   const proximos = (crono.filas || []).filter((f) => f.estado === "pendiente" || f.estado === "reprogramado");
 
-  DATOS_AREA_P = { area, servicios, proximos, recientes };
+  DATOS_AREA_P = { area, servicios, proximos, recientes, areas, hallazgos: Array.isArray(hallazgos) ? hallazgos : hallazgos?.hallazgos || [] };
 
   caja.innerHTML = area
     ? await htmlUnaArea(area, recientes, proximos)
@@ -494,23 +494,168 @@ async function imprimirEnPaginaP(titulo, html) {
   window.print();
 }
 
-// La hoja del área: lo mismo que se ve en pantalla, sin botones.
+// La hoja del Historial para papel. No es una copia de la pantalla (allí las
+// tarjetas, los gráficos y la lista de servicios uno debajo del otro quedaban
+// regados en 20+ páginas): se arma aparte, ordenada por ÁREA y por FECHA.
+//   1. Resumen del período (cuántos servicios, días, áreas, actividad).
+//   2. Hallazgos por corregir, si hay.
+//   3. Áreas del hotel: servicios en el período, último servicio, última
+//      aplicación y lo próximo programado (en rojo las que no tuvieron servicio).
+//   4. Plagas encontradas: cuántas de cada tipo y en qué áreas.
+//   5. Servicios del período, área por área; en cada área, por fecha. Las
+//      habitaciones de un mismo día van juntas en una sola fila.
 function imprimirAreaP() {
   const d = DATOS_AREA_P;
   if (!d) return;
-  const copia = $("#ar-cuerpo").cloneNode(true);
-  copia.querySelectorAll("button:not(.pl-tipo)").forEach((b) => b.remove());
-  copia.querySelectorAll("details").forEach((x) => x.setAttribute("open", ""));
-  copia.querySelectorAll("select").forEach((x) => x.remove());
-  // En papel van todas las plagas con su ubicación, no solo la que se tocó.
-  const donde = copia.querySelector("#pl-tipo-donde");
-  const pl = PL_DATOS_H;
-  if (donde && pl?.plagas?.length) {
-    donde.innerHTML = pl.plagas.map((p) => tablaDondePlaga((pl.donde || []).filter((x) => x.plaga === p.plaga), p.plaga)).join("");
+  const areaSel = d.area;
+  const titulo = `Historial · ${areaSel ? areaSel.nombre : "Todas las áreas"} · del ${fecha(AREA_P.desde)} al ${fecha(AREA_P.hasta)}`;
+  imprimirEnPaginaP(titulo, htmlImpresionHistorial(d));
+}
+
+function htmlImpresionHistorial(d) {
+  const servicios = d.servicios || [];
+  const hechos = servicios.filter((i) => !i.motivo_no_realizado);
+  const noHechos = servicios.length - hechos.length;
+  const conActividad = hechos.filter((i) => i.nivel_actividad && i.nivel_actividad !== "ninguna").length;
+  const diaDe = (i) => String(i.fecha_local || i.fecha).slice(0, 10);
+  const dias = new Set(servicios.map(diaDe));
+  const areasTodas = d.area ? [d.area] : (d.areas || []);
+  const nombreArea = (id, i) => areasTodas.find((a) => a.id === id)?.nombre || i?.asa_areas?.nombre || "Sin área";
+  const porArea = new Map();
+  for (const i of servicios) {
+    const k = i.area_id || "sin";
+    if (!porArea.has(k)) porArea.set(k, { nombre: nombreArea(i.area_id, i), lista: [] });
+    porArea.get(k).lista.push(i);
   }
-  copia.querySelectorAll(".pl-nota").forEach((n) => { if (/^Toca/.test(n.textContent.trim())) n.remove(); });
-  const titulo = `Historial · ${d.area ? d.area.nombre : "Todas las áreas"} · del ${fecha(AREA_P.desde)} al ${fecha(AREA_P.hasta)}`;
-  imprimirEnPaginaP(titulo, copia.innerHTML);
+  const fechaCorta = (f) => {
+    const t = new Date(`${f}T12:00:00`).toLocaleDateString("es-DO", { weekday: "short", day: "numeric", month: "short" });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+  const esHab = (i) => !!i.asa_puntos_control?.numero_habitacion || /habitaci/i.test(i.asa_puntos_control?.asa_tipos_punto?.nombre || "");
+  const resultado = (i) => i.motivo_no_realizado
+    ? `<span class="imp-m nopudo">No realizado</span>`
+    : i.nivel_actividad && i.nivel_actividad !== "ninguna"
+      ? `<span class="imp-m alerta">${esc(NIVEL_TEXTO[i.nivel_actividad] || i.nivel_actividad)}</span>`
+      : `<span class="imp-m ok">Conforme</span>`;
+  const nFotos = (i) => (Array.isArray(i.fotos) ? i.fotos.length : 0);
+  const natural = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true });
+
+  // 1. Resumen
+  const resumen = `
+    <div class="imp-kpis">
+      <div><b>${hechos.length}</b><span>servicios realizados</span></div>
+      <div><b>${dias.size}</b><span>días con servicio</span></div>
+      <div><b>${porArea.size}</b><span>áreas atendidas${d.area ? "" : ` de ${areasTodas.length}`}</span></div>
+      <div class="${conActividad ? "alerta" : ""}"><b>${conActividad}</b><span>con actividad de plagas</span></div>
+      <div class="${noHechos ? "mal" : ""}"><b>${noHechos}</b><span>no realizados</span></div>
+    </div>`;
+
+  // 2. Hallazgos por corregir
+  const hall = (d.hallazgos || []).filter((h) => (h.estado === "abierto" || h.estado === "en_proceso") && (!d.area || h.area_id === d.area.id));
+  const hallHtml = hall.length ? `
+    <h2 class="imp-h2">⚠️ Hallazgos por corregir (${hall.length})</h2>
+    <table class="imp-t">
+      <thead><tr><th>Fecha</th><th>Área</th><th>Hallazgo</th><th>Severidad</th><th>Lo corrige</th><th>Fecha límite</th></tr></thead>
+      <tbody>${hall.map((h) => `<tr><td class="nw">${esc(fecha(h.fecha_reporte || h.created_at))}</td><td>${esc(h.asa_areas?.nombre || "")}</td>
+        <td>${esc(h.titulo || "Hallazgo")}${h.descripcion && h.descripcion !== h.titulo ? `<div class="imp-sub">${esc(h.descripcion)}</div>` : ""}</td>
+        <td>${esc((SEVERIDAD_P[h.severidad] || [h.severidad || "Media"])[0])}</td><td>${h.responsable === "asa" ? "ASA" : "El hotel"}</td>
+        <td class="nw">${h.fecha_limite ? esc(fecha(h.fecha_limite)) : "—"}</td></tr>`).join("")}</tbody>
+    </table>` : "";
+
+  // 3. Áreas
+  const ultimoDe = new Map(), fumigDe = new Map();
+  for (const i of d.recientes || []) {
+    if (!ultimoDe.has(i.area_id)) ultimoDe.set(i.area_id, i);
+    if (!fumigDe.has(i.area_id) && esFumigacionInsp(i)) fumigDe.set(i.area_id, i);
+  }
+  const diaTxt = (i) => (i ? fecha(diaDe(i)) : "—");
+  const filasAreas = [...areasTodas].sort((a, b) => natural(a.nombre, b.nombre)).map((a) => {
+    const n = (porArea.get(a.id)?.lista || []).filter((i) => !i.motivo_no_realizado).length;
+    const prox = (d.proximos || []).find((f) => cronoDelArea(f, a));
+    return `<tr class="${n ? "" : "sin"}"><td><b>${esc(a.nombre)}</b></td><td class="c">${n || "—"}</td>
+      <td class="nw">${esc(diaTxt(ultimoDe.get(a.id)))}</td><td class="nw">${esc(diaTxt(fumigDe.get(a.id)))}</td>
+      <td>${prox ? esc(fechaHoraCrono(prox)) : "—"}</td></tr>`;
+  }).join("");
+  const areasHtml = `
+    <h2 class="imp-h2">🗂 Áreas${d.area ? "" : ` del hotel (${areasTodas.length})`}</h2>
+    <table class="imp-t imp-areas">
+      <thead><tr><th>Área</th><th class="c">Servicios en el período</th><th>Último servicio</th><th>Última aplicación</th><th>Próximo programado</th></tr></thead>
+      <tbody>${filasAreas}</tbody>
+    </table>
+    <p class="imp-nota">En rojo: áreas sin ningún servicio registrado del ${esc(fecha(AREA_P.desde))} al ${esc(fecha(AREA_P.hasta))}.</p>`;
+
+  // 4. Plagas
+  const pl = PL_DATOS_H;
+  let plagasHtml = "";
+  if (pl?.plagas?.length) {
+    const donde = pl.donde || [];
+    const areasPl = [...new Set(donde.map((x) => x.area))];
+    const cant = (area, plaga) => donde.filter((x) => x.area === area && x.plaga === plaga).reduce((t, x) => t + x.cantidad, 0);
+    const tot = (area) => donde.filter((x) => x.area === area).reduce((t, x) => t + x.cantidad, 0);
+    areasPl.sort((a, b) => tot(b) - tot(a));
+    plagasHtml = `
+      <h2 class="imp-h2">🐜 Plagas encontradas · ${pl.total_individuos} en total</h2>
+      <table class="imp-t">
+        <thead><tr><th>Área</th>${pl.plagas.map((p) => `<th class="c">${esc(p.plaga)}</th>`).join("")}<th class="c">Total</th></tr></thead>
+        <tbody>
+          ${areasPl.map((a) => `<tr><td><b>${esc(a)}</b></td>${pl.plagas.map((p) => `<td class="c">${cant(a, p.plaga) || ""}</td>`).join("")}<td class="c"><b>${tot(a)}</b></td></tr>`).join("")}
+          <tr class="tot"><td>Total</td>${pl.plagas.map((p) => `<td class="c">${p.total}</td>`).join("")}<td class="c">${pl.total_individuos}</td></tr>
+        </tbody>
+      </table>`;
+  }
+
+  // 5. Servicios por área y fecha
+  const bloques = [...porArea.values()].sort((a, b) => natural(a.nombre, b.nombre)).map(({ nombre, lista }) => {
+    const ordenada = [...lista].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const filas = [];
+    const porDia = new Map();
+    for (const i of ordenada) { const k = diaDe(i); if (!porDia.has(k)) porDia.set(k, []); porDia.get(k).push(i); }
+    for (const [dia, items] of porDia) {
+      const habs = items.filter((i) => esHab(i) && !i.motivo_no_realizado);
+      const otros = items.filter((i) => !habs.includes(i));
+      if (habs.length) {
+        const nums = habs.map((i) => i.asa_puntos_control?.numero_habitacion || tituloPunto(i)).sort(natural);
+        const act = habs.filter((i) => i.nivel_actividad && i.nivel_actividad !== "ninguna").length;
+        const tecs = [...new Set(habs.map((i) => i.asa_empleados?.nombre_completo).filter(Boolean))].join(", ");
+        filas.push(`<tr><td class="nw">${esc(fechaCorta(dia))}</td><td class="nw">${esc(horaCorta(habs[0].fecha))}${habs.length > 1 ? `<br>a ${esc(horaCorta(habs[habs.length - 1].fecha))}` : ""}</td>
+          <td><b>${habs.length} habitación${habs.length === 1 ? "" : "es"}:</b> ${esc(nums.join(", "))}</td>
+          <td>Habitación</td><td>${act ? `<span class="imp-m alerta">${act} con actividad</span>` : `<span class="imp-m ok">Conforme</span>`}</td>
+          <td>${esc(tecs)}</td><td class="c">${habs.reduce((t, i) => t + nFotos(i), 0) || ""}</td></tr>`);
+      }
+      for (const i of otros) {
+        filas.push(`<tr><td class="nw">${esc(fechaCorta(dia))}</td><td class="nw">${esc(horaCorta(i.fecha))}</td>
+          <td><b>${esc(tituloPunto(i))}</b>${i.asa_puntos_control?.codigo_visible && i.asa_puntos_control.codigo_visible !== tituloPunto(i) ? ` <span class="imp-sub">${esc(i.asa_puntos_control.codigo_visible)}</span>` : ""}
+            ${i.motivo_no_realizado ? `<div class="imp-sub">Motivo: ${esc(i.motivo_no_realizado)}</div>` : i.notas ? `<div class="imp-sub">${esc(i.notas)}</div>` : ""}</td>
+          <td>${esc(i.asa_puntos_control?.asa_tipos_punto?.nombre || "")}</td><td>${resultado(i)}</td>
+          <td>${esc(i.asa_empleados?.nombre_completo || "")}</td><td class="c">${nFotos(i) || ""}</td></tr>`);
+      }
+    }
+    const nHechos = lista.filter((i) => !i.motivo_no_realizado).length;
+    return `
+      <div class="imp-bloque">
+        <div class="imp-area-cab"><span>${esc(nombre)}</span><span>${[nHechos ? `${nHechos} servicio${nHechos === 1 ? "" : "s"}` : "", lista.length - nHechos ? `${lista.length - nHechos} no realizado${lista.length - nHechos === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")} · ${porDia.size} día${porDia.size === 1 ? "" : "s"}</span></div>
+        <table class="imp-t imp-serv">
+          <thead><tr><th>Fecha</th><th>Hora</th><th>Punto / habitación</th><th>Tipo</th><th>Resultado</th><th>Técnico</th><th class="c">Fotos</th></tr></thead>
+          <tbody>${filas.join("")}</tbody>
+        </table>
+      </div>`;
+  }).join("");
+  const serviciosHtml = `
+    <h2 class="imp-h2">📋 Servicios del período, por área y fecha</h2>
+    ${servicios.length ? bloques : `<p class="imp-nota">No hay servicios registrados en ese período.</p>`}
+    ${servicios.length >= 1000 ? `<p class="imp-nota">Se muestran los 1000 registros más recientes: acorta el rango de fechas para ver el resto.</p>` : ""}`;
+
+  // Tratamientos (lámparas, dispensadores…), si se eligió uno: tal como en pantalla
+  const eq = document.querySelector("#ar-equipos");
+  let eqHtml = "";
+  if (eq && AREA_P.equipo) {
+    const c = eq.cloneNode(true);
+    c.querySelectorAll("button").forEach((b) => b.remove());
+    c.querySelectorAll("[hidden]").forEach((x) => x.removeAttribute("hidden"));
+    eqHtml = `<div class="imp-salto">${c.innerHTML}</div>`;
+  }
+
+  return `<div class="imp-hist">${resumen}${hallHtml}${areasHtml}${plagasHtml}${eqHtml}${serviciosHtml}</div>`;
 }
 
 // La última fumigación / el último servicio con todo lo que hizo el técnico.
