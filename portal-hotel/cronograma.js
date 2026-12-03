@@ -12,6 +12,11 @@
 // "MANEJO INTEGRADO DE PLAGAS" es el nombre del contrato y sale en casi todas
 // las filas: no se muestra.
 //
+// Todas las plantas menos JOIA usan el calendario nuevo (al final del archivo):
+//   Año — una tarjeta por servicio con su frecuencia en palabras y los 12 meses.
+//   Mes — calendario de lunes a domingo con colores por tipo de servicio, la
+//         agenda de la semana elegida y la tabla de servicios con sus días.
+//
 // Se carga después de extras.js (fechaRDp, horaRDp, masDiasP, lunesP, DIAS_P).
 
 const MESES_CR = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -124,18 +129,35 @@ async function vistaCronograma(cuerpo) {
     }
     const filas = await traerCrono(`${CR.anio}-01-01`, `${CR.anio}-12-31`, caja);
     if (!filas) return;
-    caja.innerHTML = htmlAnio(filas);
-    $$("[data-mes]", caja).forEach((el) => el.addEventListener("click", () => { CR.vista = "mes"; CR.mes = Number(el.dataset.mes); ir(); }));
-    $("#cr-imp").onclick = () => imprimirHtmlCr(`Cronograma anual ${CR.anio}`, htmlAnio(filas, true));
+    const nuevo = !esJoiaCr();
+    caja.innerHTML = nuevo ? htmlAnioNuevoCr(filas) : htmlAnio(filas);
+    $$("[data-mes]", caja).forEach((el) => el.addEventListener("click", () => { CR.vista = "mes"; CR.mes = Number(el.dataset.mes); CR.diaSel = null; ir(); }));
+    $("#cr-imp").onclick = () => imprimirHtmlCr(`Cronograma anual ${CR.anio}`, nuevo ? htmlAnioNuevoCr(filas, true) : htmlAnio(filas, true));
   } else if (CR.vista === "mes") {
     nav.innerHTML = `<button class="btn" id="cr-ant">◀</button><strong>${MESES_CR[CR.mes - 1]} ${CR.anio}</strong><button class="btn" id="cr-sig">▶</button>
       <button class="btn principal" id="cr-imp">🖨 Imprimir</button>`;
-    const mover = (n) => { CR.mes += n; if (CR.mes < 1) { CR.mes = 12; CR.anio--; } if (CR.mes > 12) { CR.mes = 1; CR.anio++; } CR.semMes = null; ir(); };
+    const mover = (n) => { CR.mes += n; if (CR.mes < 1) { CR.mes = 12; CR.anio--; } if (CR.mes > 12) { CR.mes = 1; CR.anio++; } CR.semMes = null; CR.diaSel = null; ir(); };
     $("#cr-ant").onclick = () => mover(-1);
     $("#cr-sig").onclick = () => mover(1);
     const ini = `${CR.anio}-${String(CR.mes).padStart(2, "0")}-01`, fin = finDeMes(CR.anio, CR.mes);
     const filas = await traerCrono(ini, fin, caja);
     if (!filas) return;
+    if (!esJoiaCr()) {
+      if (!CR.diaSel || CR.diaSel < ini || CR.diaSel > fin) CR.diaSel = hoy >= ini && hoy <= fin ? hoy : ini;
+      caja.innerHTML = htmlMesNuevoCr(filas);
+      const engancharAgenda = () => $("#crc-ver-semana", caja)?.addEventListener("click", () => { CR.vista = "semana"; CR.semana = lunesP(CR.diaSel); ir(); });
+      engancharAgenda();
+      $$(".crc [data-dia]", caja).forEach((td) => td.addEventListener("click", () => {
+        CR.diaSel = td.dataset.dia;
+        $$(".crc .sel", caja).forEach((x) => x.classList.remove("sel"));
+        td.classList.add("sel");
+        $("#crc-agenda", caja).innerHTML = htmlAgendaCr(filas);
+        engancharAgenda();
+        $("#crc-agenda", caja).scrollIntoView({ behavior: "smooth", block: "start" });
+      }));
+      $("#cr-imp").onclick = () => imprimirHtmlCr(`Cronograma de ${MESES_CR[CR.mes - 1]} ${CR.anio}`, htmlImpresionMesCr(filas));
+      return;
+    }
     const pintar = async () => {
       caja.innerHTML = htmlMes(filas) + `<div id="cr-semana-mes"></div>`;
       $$("[data-sem]", caja).forEach((el) => el.addEventListener("click", () => {
@@ -202,12 +224,18 @@ async function traerCrono(desde, hasta, caja) {
 // Agrupa por servicio: { nombre → filas }
 function porServicioCr(filas) {
   const m = new Map();
+  const unir = !esJoiaCr();
   for (const f of filas) {
     const n = nombreServicioCr(f);
-    if (!m.has(n)) m.set(n, []);
-    m.get(n).push(f);
+    const k = unir ? claveServicioCr(n) || n : n;
+    if (!m.has(k)) m.set(k, { nombres: {}, filas: [] });
+    const g = m.get(k);
+    g.nombres[n] = (g.nombres[n] || 0) + 1;
+    g.filas.push(f);
   }
-  return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "es"));
+  // Se muestra la forma más escrita de cada servicio
+  return [...m.values()].map((g) => [Object.entries(g.nombres).sort((a, b) => b[1] - a[1])[0][0], g.filas])
+    .sort((a, b) => a[0].localeCompare(b[0], "es"));
 }
 
 // ── Año: servicio × mes, con las semanas del mes en que se hace ──────────
@@ -457,6 +485,7 @@ function imprimirHtmlCr(titulo, html) {
            display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:12px }
   .aviso button { background:#32539C; color:#fff; border:0; border-radius:6px; padding:8px 14px; font-weight:700; cursor:pointer }
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact }
+  ${CSS_IMP_CR}
   @media print { .aviso { display:none } body { padding:0 } }
 </style></head><body>
   <div class="aviso"><span>Para PDF elige <em>Guardar como PDF</em>.</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>
@@ -552,3 +581,228 @@ async function actividadesAreaCr(nombre, anio, areas, incluye) {
   }));
   $$("[data-insp]", cuerpo).forEach((el) => el.addEventListener("click", () => abrirServicio(el.dataset.insp)));
 }
+
+// ── Calendario nuevo (todas las plantas menos JOIA) ──────────────────────
+//
+// Mes: un calendario de lunes a domingo con los servicios de cada día (hora y
+// nombre, con el color de su tipo), la agenda de la semana elegida y la tabla
+// de servicios con su frecuencia en palabras ("Todos los miércoles") y sus
+// días. Año: una tarjeta por servicio con su frecuencia y los 12 meses.
+// JOIA se queda con su programa anual oficial y las vistas de antes.
+const esJoiaCr = () => /joia/i.test(PLANTA?.nombre || "");
+
+// Servicios escritos casi igual ("Tratamiento de habitación", "Tratamientos
+// habitación", "Tratamiento de Habitacion") son el mismo: se agrupan por una
+// clave sin acentos, signos, palabras vacías ni plurales.
+const VACIAS_CR = new Set(["de", "del", "la", "las", "el", "los", "e", "y", "en", "a", "al", "con", "para", "por"]);
+const claveServicioCr = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+  .replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter((w) => w && !VACIAS_CR.has(w))
+  .map((w) => (w.length > 5 && w.endsWith("es") ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w)).join(" ");
+
+// Tipo de servicio → color (el orden importa: lo primero que coincide)
+const CATS_CR = [
+  ["hab", "Habitaciones", "#2563eb", /habitaci/],
+  ["noc", "Tratamiento nocturno", "#6d28d9", /nocturn/],
+  ["roe", "Roedores y cebaderos", "#c2410c", /roedor|cebader|rata/],
+  ["reg", "Registros", "#0f766e", /registro|c[aá]rcamo|cancamo/],
+  ["ofi", "Oficinas, offices y teatro", "#475569", /oficina|office|teatro|carrito/],
+  ["pro", "Tratamiento profundo", "#9f1239", /profund/],
+  ["rec", "Recorridos e inspección", "#0369a1", /^recorrido/],
+  ["lam", "Lámparas y aerosoles", "#be185d", /l[aá]mpara|aerosol|pilas|pega/],
+  ["mos", "Control de moscas y aperturas", "#15803d", /apertura|mosca/],
+  ["otr", "Otros servicios", "#0369a1", /./],
+];
+const catCr = (n) => CATS_CR.find(([, , , rx]) => rx.test(String(n || "").toLowerCase())) || CATS_CR[CATS_CR.length - 1];
+// Nombre corto para la casilla del calendario (el completo va en la tabla)
+const cortoCr = (n) => {
+  let t = String(n || "").replace(/\.\s*$/, "");
+  t = t.replace(/^Apertura,?\s*(y\s*)?(Inspecci[oó]n de [aá]reas,\s*)?Control de moscas (en )?([aá]reas? de )?/i, "Moscas: ");
+  t = t.replace(/^Control de moscas (en )?([aá]reas? (de )?)?/i, "Moscas: ");
+  t = t.replace(/^Aplicaci[oó]n de acci[oó]n prolongada (de |a las |a los |en )?/i, "Acción prolongada: ");
+  t = t.replace(/^Recorrido,?\s*(e\s*)?inspecci[oó]n,?\s*(de\s*)?/i, "Recorrido: ");
+  t = t.replace(/^Tratamiento nocturno,?\s*/i, "Nocturno: ");
+  t = t.replace(/^Tratamientos? (de )?habitaci[oó]n(es)?/i, "Habitaciones");
+  return t.replace(/[:,\s]+$/, "") || n;
+};
+const DIAS_PL = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábados", "domingos"];
+const diaSemCr = (d) => (new Date(d + "T12:00:00Z").getUTCDay() + 6) % 7;
+const unirY = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : l[0] || "");
+// Cada cuánto se hace, en palabras
+function frecuenciaCr(lista) {
+  const dias = [...new Set(lista.map((f) => fechaRDp(f.fecha_inicio)))].sort();
+  if (!dias.length) return "";
+  if (dias.length === 1) return `Una vez (${Number(dias[0].slice(8))} de ${MESES_CR[Number(dias[0].slice(5, 7)) - 1].toLowerCase()})`;
+  const ws = [...new Set(dias.map(diaSemCr))].sort();
+  const semanas = new Set(dias.map((d) => lunesP(d)));
+  const span = Math.round((Date.parse(lunesP(dias[dias.length - 1])) - Date.parse(lunesP(dias[0]))) / 604800000) + 1;
+  const meses = new Set(dias.map((d) => d.slice(0, 7)));
+  if (ws.length === 7 && dias.length >= span * 6) return "Todos los días";
+  if (ws.length <= 4 && dias.length >= 3 && semanas.size >= span * 0.75) return `Todos los ${unirY(ws.map((w) => DIAS_PL[w]))}`;
+  if (ws.length >= 5 && ws.length < 7 && semanas.size >= span * 0.75) {
+    const faltan = [0, 1, 2, 3, 4, 5, 6].filter((w) => !ws.includes(w));
+    return faltan.length === 1 ? `Todos los días menos los ${DIAS_PL[faltan[0]]}` : `Todos los días menos ${unirY(faltan.map((w) => DIAS_PL[w]))}`;
+  }
+  if (meses.size > 1 && dias.length === meses.size) return "Una vez al mes";
+  if (meses.size > 1 && dias.length === meses.size * 2) return "Dos veces al mes";
+  return `${dias.length} veces`;
+}
+// El detalle bajo el servicio, sin códigos internos ("ICB001", "IJ-OO1") que al hotel no le dicen nada
+const detalleCr = (f) => { const d = detalleServicioCr(f); return /^[A-Za-z]{1,6}[-_ ]?[0-9Oo]{2,5}$/.test(String(d).trim()) ? "" : d; };
+const horaCortaCr = (iso) => horaRDp(iso).replace(":00 ", " ").replace(" a. m.", " am").replace(" p. m.", " pm");
+// La hora más común del servicio ("10:00 a. m.–1:00 p. m.")
+const horarioCr = (lista) => {
+  const c = {};
+  for (const f of lista) { const h = `${horaRDp(f.fecha_inicio)}${f.fecha_fin ? `–${horaRDp(f.fecha_fin)}` : ""}`; c[h] = (c[h] || 0) + 1; }
+  return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+};
+const chipsCatCr = (cats) => `<div class="crc-ley">${CATS_CR.filter(([k]) => cats.has(k)).map(([, n, c]) => `<span style="--c:${c}">${esc(n)}</span>`).join("")}</div>`;
+
+// Tabla de servicios: nombre, cuándo, horario, días y veces
+function htmlTablaServiciosCr(filas, conDias = true) {
+  const grupos = porServicioCr(filas).sort((a, b) => CATS_CR.indexOf(catCr(a[0])) - CATS_CR.indexOf(catCr(b[0])) || a[0].localeCompare(b[0], "es"));
+  return `<div class="pl-tabla-scroll"><table class="crs">
+    <thead><tr><th>Servicio</th><th>Cuándo</th><th>Horario</th>${conDias ? "<th>Días</th>" : ""}<th class="c">Veces</th></tr></thead>
+    <tbody>${grupos.map(([n, lista]) => {
+      const [, , color] = catCr(n);
+      const dias = [...new Set(lista.map((f) => Number(fechaRDp(f.fecha_inicio).slice(8))))].sort((a, b) => a - b);
+      const det = detalleCr(lista[0]);
+      return `<tr><td><span class="crs-pt" style="--c:${color}"></span><strong>${esc(n)}</strong>${det ? `<div class="crs-sub">${esc(det)}</div>` : ""}</td>
+        <td>${esc(frecuenciaCr(lista))}</td><td class="nw">${esc(horarioCr(lista))}</td>
+        ${conDias ? `<td class="crs-dias">${dias.map((d) => `<span>${d}</span>`).join("")}</td>` : ""}<td class="c">${lista.length}</td></tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
+// Calendario del mes (lunes a domingo)
+function htmlCalendarioMesCr(filas, impresion = false) {
+  const ini = `${CR.anio}-${String(CR.mes).padStart(2, "0")}-01`, fin = finDeMes(CR.anio, CR.mes);
+  const hoy = fechaRDp(new Date());
+  const porDia = new Map();
+  for (const f of [...filas].sort((a, b) => String(a.fecha_inicio).localeCompare(String(b.fecha_inicio)))) {
+    const d = fechaRDp(f.fecha_inicio);
+    if (!porDia.has(d)) porDia.set(d, []);
+    porDia.get(d).push(f);
+  }
+  const celdas = [...Array(diaSemCr(ini)).fill(null)];
+  for (let d = ini; d <= fin; d = masDiasP(d, 1)) celdas.push(d);
+  while (celdas.length % 7) celdas.push(null);
+  const cats = new Set(filas.map((f) => catCr(nombreServicioCr(f))[0]));
+  const semanas = [];
+  for (let i = 0; i < celdas.length; i += 7) semanas.push(celdas.slice(i, i + 7));
+  return `
+    <table class="crc${impresion ? " imp" : ""}">
+      <thead><tr>${["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"].map((d) => `<th><span class="l">${d}</span><span class="s">${d.slice(0, 2)}</span></th>`).join("")}</tr></thead>
+      <tbody>${semanas.map((sem) => `<tr>${sem.map((d) => {
+        if (!d) return `<td class="crc-fuera"></td>`;
+        const del = porDia.get(d) || [];
+        const tipos = [...new Set(del.map((f) => catCr(nombreServicioCr(f))[0]))];
+        return `<td class="crc-dia${d === hoy && !impresion ? " hoy" : ""}${!impresion && d === CR.diaSel ? " sel" : ""}"${impresion ? "" : ` data-dia="${d}"`}>
+          <div class="crc-num">${Number(d.slice(8))}</div>
+          ${del.map((f) => {
+            const n = nombreServicioCr(f);
+            return `<div class="crc-it${f.estado === "realizado" ? " ok" : ""}" style="--c:${catCr(n)[2]}" title="${esc(n)}"><b>${esc(horaCortaCr(f.fecha_inicio))}</b> ${esc(cortoCr(n))}</div>`;
+          }).join("")}
+          <div class="crc-pts">${tipos.map((k) => `<i style="--c:${CATS_CR.find((c) => c[0] === k)[2]}"></i>`).join("")}</div>
+        </td>`;
+      }).join("")}</tr>`).join("")}</tbody>
+    </table>
+    ${chipsCatCr(cats)}`;
+}
+
+// Agenda de la semana del día elegido (en el teléfono es lo que se lee)
+function htmlAgendaCr(filas) {
+  const ini = `${CR.anio}-${String(CR.mes).padStart(2, "0")}-01`, fin = finDeMes(CR.anio, CR.mes);
+  const lunes = lunesP(CR.diaSel);
+  const hoy = fechaRDp(new Date());
+  const dias = [];
+  for (let i = 0; i < 7; i++) { const d = masDiasP(lunes, i); if (d >= ini && d <= fin) dias.push(d); }
+  return `
+    <div class="tarjeta">
+      <div class="pl-cab"><h2>🗓 Semana del ${Number(dias[0].slice(8))} al ${Number(dias[dias.length - 1].slice(8))} de ${MESES_CR[CR.mes - 1].toLowerCase()}</h2>
+        <button class="btn" id="crc-ver-semana">Ver lo registrado →</button></div>
+      ${dias.map((d) => {
+        const del = filas.filter((f) => fechaRDp(f.fecha_inicio) === d).sort((a, b) => String(a.fecha_inicio).localeCompare(String(b.fecha_inicio)));
+        return `<div class="crc-ag${d === hoy ? " hoy" : ""}${d === CR.diaSel ? " sel" : ""}">
+          <div class="crc-ag-f"><b>${Number(d.slice(8))}</b><span>${DIAS_P[diaSemCr(d)].slice(0, 3)}</span></div>
+          <div class="crc-ag-l">${del.length ? del.map((f) => {
+            const n = nombreServicioCr(f);
+            const det = detalleCr(f);
+            return `<div class="crc-ag-it" style="--c:${catCr(n)[2]}"><span class="h">${esc(horaRDp(f.fecha_inicio))}${f.fecha_fin ? `–${esc(horaRDp(f.fecha_fin))}` : ""}</span>
+              ${esc(n)}${f.estado === "realizado" ? ` <span class="marca ok">realizado</span>` : ""}${det ? `<div class="s">${esc(det)}</div>` : ""}</div>`;
+          }).join("") : `<div class="s">Sin servicios programados</div>`}</div>
+        </div>`;
+      }).join("")}
+    </div>`;
+}
+
+function htmlMesNuevoCr(filas) {
+  if (!filas.length) return `<div class="vacio"><span class="emoji">📅</span>No hay servicios programados en ${MESES_CR[CR.mes - 1]} ${CR.anio}.</div>`;
+  const grupos = porServicioCr(filas);
+  const hechos = filas.filter((f) => f.estado === "realizado").length;
+  return `
+    <div class="kpis">
+      <div class="kpi"><div class="n">${filas.length}</div><div class="t">Servicios programados</div></div>
+      <div class="kpi"><div class="n">${grupos.length}</div><div class="t">Tipos de servicio</div></div>
+      <div class="kpi ok"><div class="n">${hechos}</div><div class="t">Marcados realizados</div></div>
+    </div>
+    <div class="tarjeta"><p class="pl-nota">Toca un día para ver su semana abajo. Cada color es un tipo de servicio.</p>${htmlCalendarioMesCr(filas)}</div>
+    <div id="crc-agenda">${htmlAgendaCr(filas)}</div>
+    <div class="tarjeta"><h2>📋 Servicios de ${MESES_CR[CR.mes - 1].toLowerCase()}</h2>${htmlTablaServiciosCr(filas)}</div>`;
+}
+
+function htmlImpresionMesCr(filas) {
+  if (!filas.length) return `<p>No hay servicios programados en ${MESES_CR[CR.mes - 1]} ${CR.anio}.</p>`;
+  return `${htmlCalendarioMesCr(filas, true)}
+    <div class="salto"><h2 class="crs-tit">Servicios de ${MESES_CR[CR.mes - 1].toLowerCase()} ${CR.anio}: cuándo, a qué hora y qué días</h2>${htmlTablaServiciosCr(filas)}</div>`;
+}
+
+// Año: una tarjeta por servicio con su frecuencia y los 12 meses
+function htmlAnioNuevoCr(filas, impresion = false) {
+  if (!filas.length) return `<div class="vacio"><span class="emoji">📅</span>No hay servicios programados en ${CR.anio}.</div>`;
+  const grupos = porServicioCr(filas).sort((a, b) => CATS_CR.indexOf(catCr(a[0])) - CATS_CR.indexOf(catCr(b[0])) || a[0].localeCompare(b[0], "es"));
+  const mesDe = (f) => Number(fechaRDp(f.fecha_inicio).slice(5, 7));
+  if (impresion) {
+    return `<table class="crs crs-anio"><thead><tr><th>Servicio</th><th>Cuándo</th><th>Horario</th>${MESES_CR.map((m) => `<th class="c">${m.slice(0, 3)}</th>`).join("")}<th class="c">Total</th></tr></thead>
+      <tbody>${grupos.map(([n, lista]) => `<tr><td><span class="crs-pt" style="--c:${catCr(n)[2]}"></span><strong>${esc(n)}</strong></td><td>${esc(frecuenciaCr(lista))}</td><td class="nw">${esc(horarioCr(lista))}</td>
+        ${MESES_CR.map((_, i) => { const k = lista.filter((f) => mesDe(f) === i + 1).length; return `<td class="c${k ? " si" : ""}">${k || ""}</td>`; }).join("")}<td class="c"><b>${lista.length}</b></td></tr>`).join("")}</tbody></table>
+      ${chipsCatCr(new Set(grupos.map(([n]) => catCr(n)[0])))}`;
+  }
+  return `
+    <div class="kpis">
+      <div class="kpi"><div class="n">${filas.length}</div><div class="t">Servicios programados en ${CR.anio}</div></div>
+      <div class="kpi"><div class="n">${grupos.length}</div><div class="t">Tipos de servicio</div></div>
+    </div>
+    <p class="pl-nota">Cada servicio con cada cuánto se hace; en color, los meses en que está programado (el número es cuántas veces). Toca un mes para abrirlo.</p>
+    <div class="cra-lista">${grupos.map(([n, lista]) => {
+      const [, , color] = catCr(n);
+      return `<div class="cra" style="--c:${color}">
+        <div class="cra-t">${esc(n)}</div>
+        <div class="cra-f">${esc(frecuenciaCr(lista))} · ${esc(horarioCr(lista))}</div>
+        <div class="cra-m">${MESES_CR.map((m, i) => { const k = lista.filter((f) => mesDe(f) === i + 1).length;
+          return `<button type="button" class="${k ? "si" : ""}" data-mes="${i + 1}" title="${m}: ${k} vez/veces">${m.slice(0, 1)}${k ? `<small>${k}</small>` : ""}</button>`; }).join("")}</div>
+      </div>`;
+    }).join("")}</div>`;
+}
+
+// Estilos que necesita la hoja impresa (la ventana aparte no carga estilos.css)
+const CSS_IMP_CR = `
+  .crc{width:100%;border-collapse:collapse;table-layout:fixed}
+  .crc th{background:#24407C;color:#fff;text-align:center;font-size:10px;padding:4px}
+  .crc th .s{display:none}
+  .crc td{border:1px solid #cfd8e6;vertical-align:top;padding:2px 3px;height:112px}
+  .crc td.crc-fuera{background:#f1f4f9}
+  .crc .crc-num{font-weight:800;color:#24407C;font-size:12px}
+  .crc .crc-it{font-size:9px;line-height:1.3;border-left:3px solid var(--c);background:#f5f7fb;padding:0 3px;margin:1.5px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .crc .crc-it.ok{background:#e8f5e9}
+  .crc .crc-pts{display:none}
+  .crc-ley{margin-top:6px;font-size:9.5px;display:flex;flex-wrap:wrap;gap:4px 12px}
+  .crc-ley span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c);margin-right:4px;vertical-align:-1px}
+  .crs{width:100%;border-collapse:collapse;font-size:10px}
+  .crs th{background:#EAF0F8;color:#24407C}
+  .crs td{border-bottom:1px solid #e3e8ef;vertical-align:middle}
+  .crs .c{text-align:center} .crs .nw{white-space:nowrap} .crs td.si{background:#EAF0F8;font-weight:700;color:#24407C}
+  .crs-pt{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:5px}
+  .crs-sub{color:#777;font-size:9px;margin-left:13px}
+  .crs-dias span{display:inline-block;min-width:17px;text-align:center;background:#EAF0F8;color:#24407C;border-radius:3px;margin:1px;font-weight:700;font-size:9px}
+  .crs-tit{font-size:14px;color:#24407C;margin:0 0 8px}
+  .salto{break-before:page;page-break-before:always}
+`;

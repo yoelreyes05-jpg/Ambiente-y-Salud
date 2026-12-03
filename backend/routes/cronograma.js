@@ -240,6 +240,61 @@ router.get("/programa-anual", async (req, res) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// SERVICIOS REPETIDOS CON NOMBRES DISTINTOS
+//
+// El nombre del servicio está en las notas (cuando las notas no son la lista
+// de áreas) o en el título. Un mismo servicio escrito de varias formas
+// ("Tratamiento de habitación", "Tratamientos habitación") sale en el portal
+// como filas aparte; aquí se listan y se unifican de una vez.
+//
+// GET  /cronograma/servicios?sitio_id=  → [{ campo, valor, n, desde, hasta }]
+// POST /cronograma/unificar { sitio_id, campo, de: [valores], a: valor }
+// ─────────────────────────────────────────────────────────────────────────────
+const esListaAreasSrv = (t) => /^\s*[áa]reas?\s*:/i.test(String(t || ""));
+const campoNombre = (f) => (String(f.notas || "").trim() && !esListaAreasSrv(f.notas) ? "notas" : "titulo");
+router.get("/servicios", OFICINA, async (req, res) => {
+  const { sitio_id } = req.query;
+  if (!sitio_id) return res.status(400).json({ error: true, mensaje: "Elige una planta" });
+  if (!exigirSitioPermitido(req, res, sitio_id)) return;
+  try {
+    const filas = await traerTodo(() => supabase.from("asa_cronograma").select("id, titulo, notas, fecha_inicio").eq("sitio_id", sitio_id).order("fecha_inicio").order("id"));
+    const m = new Map();
+    for (const f of filas) {
+      const campo = campoNombre(f);
+      const valor = String(f[campo] || "");
+      const k = `${campo}|${valor}`;
+      if (!m.has(k)) m.set(k, { campo, valor, n: 0, desde: f.fecha_inicio, hasta: f.fecha_inicio });
+      const x = m.get(k);
+      x.n++;
+      if (f.fecha_inicio < x.desde) x.desde = f.fecha_inicio;
+      if (f.fecha_inicio > x.hasta) x.hasta = f.fecha_inicio;
+    }
+    res.json([...m.values()].map((x) => ({ ...x, desde: fechaRD(x.desde), hasta: fechaRD(x.hasta) })).sort((a, b) => a.valor.localeCompare(b.valor, "es")));
+  } catch (e) { error500(res, e); }
+});
+
+router.post("/unificar", OFICINA, async (req, res) => {
+  const { sitio_id, campo, de, a } = req.body || {};
+  if (!sitio_id || !["titulo", "notas"].includes(campo) || !Array.isArray(de) || !de.length) {
+    return res.status(400).json({ error: true, mensaje: "Faltan datos: planta, campo y nombres a unificar" });
+  }
+  const nuevo = String(a || "").trim();
+  if (!nuevo) return res.status(400).json({ error: true, mensaje: "Escribe el nombre final del servicio" });
+  if (!exigirSitioPermitido(req, res, sitio_id)) return;
+  try {
+    let cambiadas = 0;
+    for (const viejo of de) {
+      if (String(viejo) === nuevo) continue;
+      const { data, error } = await supabase.from("asa_cronograma").update({ [campo]: nuevo }).eq("sitio_id", sitio_id).eq(campo, String(viejo)).select("id");
+      if (error) throw error;
+      cambiadas += (data || []).length;
+    }
+    logAccion(req, { accion: "actualizar", modulo: "cronograma", descripcion: `Servicios unificados como «${nuevo}»: ${cambiadas} fila(s)`, detalle: { sitio_id, campo, de, a: nuevo } });
+    res.json({ ok: true, cambiadas });
+  } catch (e) { error500(res, e); }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // GET /cronograma?sitio_id=&desde=YYYY-MM-DD&hasta=YYYY-MM-DD
 // ─────────────────────────────────────────────────────────────────────────────
 router.get("/", async (req, res) => {

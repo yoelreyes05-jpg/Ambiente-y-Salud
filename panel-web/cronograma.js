@@ -108,6 +108,7 @@ async function viewCronograma(content) {
       <button class="btn btn-sm" id="cr-repetir">Copiar semana a las siguientes…</button>
       <button class="btn btn-sm" id="cr-imprimir">🖨 Imprimir…</button>
       <button class="btn btn-sm" id="cr-bajar-excel" title="Mismo formato que Subir Excel: se edita y se sube para otro hotel">⬇ Excel…</button>
+      <button class="btn btn-sm" id="cr-repetidos" title="Un mismo servicio escrito de varias formas: se unifica con un nombre">🔀 Servicios repetidos…</button>
       <button class="btn btn-sm btn-danger" id="cr-borrar-rango">Borrar semana / mes…</button>
       <button class="btn btn-sm" id="cr-nuevo">+ Servicio</button>
       <button class="btn btn-sm btn-primary" id="cr-excel">Subir Excel</button>
@@ -125,6 +126,7 @@ async function viewCronograma(content) {
   $("#cr-sig").addEventListener("click", () => { CRONO.semana = sumarDiasC(CRONO.semana, 7); pintarCronograma(); });
   $("#cr-hoy").addEventListener("click", () => { CRONO.semana = lunesDe(hoyLocal()); pintarCronograma(); });
   $("#cr-sitio").addEventListener("change", (e) => { CRONO.sitio = e.target.value; pintarCronograma(); });
+  $("#cr-repetidos").addEventListener("click", () => modalServiciosRepetidos());
   $("#cr-vista").addEventListener("change", (e) => { CRONO.vista = e.target.value; pintarCronograma(); });
   $("#cr-nuevo").addEventListener("click", () => modalServicioCrono(null));
   $("#cr-excel").addEventListener("click", modalImportarCrono);
@@ -707,3 +709,73 @@ function modalImportarCrono() {
     },
   });
 }
+
+// ── Servicios repetidos ──────────────────────────────────────────────────
+// Un mismo servicio escrito de varias formas ("Tratamiento de habitación",
+// "Tratamientos habitación", "Tratamiento de Habitacion") sale en el portal
+// como servicios distintos. Aquí se ven agrupados los que se parecen y se
+// dejan con un solo nombre; también se puede renombrar cualquiera.
+const VACIAS_SRV = new Set(["de", "del", "la", "las", "el", "los", "e", "y", "en", "a", "al", "con", "para", "por"]);
+const claveSrv = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter((w) => w && !VACIAS_SRV.has(w))
+  .map((w) => (w.length > 5 && w.endsWith("es") ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w)).join(" ");
+
+async function modalServiciosRepetidos() {
+  const sitio = CRONO.sitio && CRONO.sitio !== "sin_planta" ? CRONO.sitio : null;
+  if (!sitio) return toast("Elige primero una planta en la lista de plantas", true);
+  const nombre = CRONO.sitios.find((x) => x.id === sitio)?.nombre || "";
+  let lista;
+  try { lista = await get(`/cronograma/servicios?sitio_id=${sitio}`); } catch (e) { return toast(e.message, true); }
+  const grupos = new Map();
+  for (const x of lista) {
+    const k = `${x.campo}|${claveSrv(x.valor)}`;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(x);
+  }
+  const repetidos = [...grupos.values()].filter((g) => g.length > 1).map((g) => g.sort((a, b) => b.n - a.n));
+  const fila = (x) => `<span class="text-muted">${x.n} vez/veces · ${esc(x.desde)} a ${esc(x.hasta)}</span>`;
+  openModal({
+    title: `Servicios repetidos · ${nombre}`,
+    large: true,
+    bodyHTML: `
+      <p class="text-muted">Un mismo servicio escrito de varias formas sale en el portal como servicios distintos.
+        Elige el nombre que se queda (o escríbelo) y toca <strong>Unificar</strong>: se cambia en todas las fechas de esta planta.</p>
+      ${repetidos.length ? repetidos.map((g, i) => `
+        <div class="card" style="padding:10px 12px;margin:10px 0" data-grupo="${i}">
+          ${g.map((x, j) => `<label class="campo-check" style="display:flex;gap:8px;align-items:flex-start;margin:4px 0">
+            <input type="radio" name="g${i}" value="${j}" ${j === 0 ? "checked" : ""}/>
+            <span><strong>${esc(x.valor)}</strong><br>${fila(x)}</span></label>`).join("")}
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <input type="text" class="srv-final" value="${esc(g[0].valor)}" style="flex:1" />
+            <button type="button" class="btn btn-sm btn-primary srv-unificar">Unificar</button>
+          </div>
+        </div>`).join("") : `<div class="center-msg">✔ No hay servicios repetidos con nombres distintos en esta planta.</div>`}
+      <details style="margin-top:12px"><summary><strong>Todos los servicios de la planta (${lista.length})</strong> · renombrar uno</summary>
+        <table class="data"><tbody>${lista.map((x, i) => `<tr data-todo="${i}"><td style="width:60%"><input type="text" class="srv-nombre" value="${esc(x.valor)}" style="width:100%" /></td>
+          <td>${fila(x)}</td><td><button type="button" class="btn btn-sm srv-renombrar">Guardar</button></td></tr>`).join("")}</tbody></table>
+      </details>`,
+    onMount(o) {
+      const unificar = async (campo, de, a, boton) => {
+        boton.disabled = true; boton.textContent = "Guardando…";
+        try {
+          const r = await post("/cronograma/unificar", { sitio_id: sitio, campo, de, a });
+          toast(`${r.cambiadas} servicio(s) actualizados`);
+          closeModal();
+          await pintarCronograma();
+          modalServiciosRepetidos();
+        } catch (e) { toast(e.message, true); boton.disabled = false; boton.textContent = "Unificar"; }
+      };
+      o.querySelectorAll("[data-grupo]").forEach((caja) => {
+        const g = repetidos[Number(caja.dataset.grupo)];
+        caja.querySelectorAll("input[type=radio]").forEach((r) => r.addEventListener("change", () => { caja.querySelector(".srv-final").value = g[Number(r.value)].valor; }));
+        caja.querySelector(".srv-unificar").addEventListener("click", (e) => unificar(g[0].campo, g.map((x) => x.valor), caja.querySelector(".srv-final").value, e.currentTarget));
+      });
+      o.querySelectorAll("[data-todo]").forEach((tr) => {
+        const x = lista[Number(tr.dataset.todo)];
+        tr.querySelector(".srv-renombrar").addEventListener("click", (e) => unificar(x.campo, [x.valor], tr.querySelector(".srv-nombre").value, e.currentTarget));
+      });
+    },
+  });
+  document.querySelector(".modal-foot")?.remove();
+}
+
