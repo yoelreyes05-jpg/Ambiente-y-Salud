@@ -270,12 +270,10 @@ function lunesSemanaAnio(anio, n) {
 // En papel, productos / métodos / plagas lado a lado en una sola tabla corta,
 // como el documento original, para que todo quepa en una hoja.
 function leyendaImpresa(prog) {
-  const cols = [["Nombre del producto", prog.productos || []], ["Método de aplicación", prog.metodos || []], ["Plagas tratadas", prog.plagas || []]];
-  const n = Math.max(...cols.map(([, l]) => l.length));
-  return `<table class="cr-prog-tabla cr-prog-ley">
-    <tr>${cols.map(([t]) => `<th colspan="2">${t}</th>`).join("")}</tr>
-    ${[...Array(n)].map((_, i) => `<tr>${cols.map(([, l]) => l[i] ? `<td>${l[i][0]}</td><td>${esc(l[i][1])}</td>` : "<td></td><td></td>").join("")}</tr>`).join("")}
-  </table>`;
+  // En papel, productos / métodos / plagas en pocas líneas (antes era una tabla
+  // de 15 filas que muchas veces caía sola en una hoja aparte).
+  const linea = (t, l) => l.length ? `<p class="cr-prog-ley-l"><strong>${t}:</strong> ${l.map(([n, x]) => `<span><b>${n}</b> ${esc(x)}</span>`).join(" · ")}</p>` : "";
+  return `<div class="cr-prog-ley">${linea("Productos", prog.productos || [])}${linea("Métodos de aplicación", prog.metodos || [])}${linea("Plagas tratadas", prog.plagas || [])}</div>`;
 }
 
 // ── Programa anual oficial: áreas × 52 semanas, como el documento ────────
@@ -476,7 +474,7 @@ function imprimirHtmlCr(titulo, html) {
   .cr-prog-matriz td { height:7px; padding:0; line-height:1 } .cr-prog-matriz th { padding:0; font-size:7px }
   .cr-prog-matriz .cr-prog-area { font-size:7px; padding:0 3px; line-height:1.15 }
   .cr-prog-cab div { font-size:9px } .cr-prog-cab { margin-bottom:4px }
-  .cr-prog-ley { margin-top:6px } .cr-prog-ley th { background:#fff; color:#000; border:1px solid #999; font-size:8px; padding:1px 5px }
+  .cr-prog-ley { margin-top:6px; font-size:8px; line-height:1.35; break-inside:avoid } .cr-prog-ley-l { margin:0 0 2px } .cr-prog-ley-l span { white-space:nowrap }
   @page { size: letter landscape; margin: 8mm; }
   tr.dia td { background:#f5f7fa; font-weight:700; color:#24407C }
   td.hora { white-space:nowrap; width:140px } .sub { color:#777; font-size:10px }
@@ -486,14 +484,53 @@ function imprimirHtmlCr(titulo, html) {
   .aviso button { background:#32539C; color:#fff; border:0; border-radius:6px; padding:8px 14px; font-weight:700; cursor:pointer }
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact }
   ${CSS_IMP_CR}
-  @media print { .aviso { display:none } body { padding:0 } }
+  #hoja > :last-child, #hoja table:last-child { margin-bottom:0 }
+  @media print { .aviso { display:none } body { padding:0; margin:0 } }
 </style></head><body>
   <div class="aviso"><span>Para PDF elige <em>Guardar como PDF</em>.</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>
+  <div id="hoja">
   <div class="cab"><img src="${esc(logo)}" alt="Ambiente y Salud" />
     <div class="t"><h1>${esc(titulo)}</h1><p><strong>${esc(PLANTA.nombre)}</strong></p></div></div>
   ${html}
+  </div>
 </body></html>`);
   v.document.close();
+  ajustarHojasCr(v);
+}
+
+// Que ninguna hoja salga vacía o casi vacía. Se mide lo que ocupa cada parte
+// (la hoja carta horizontal con márgenes de 8 mm: 995 × 755 px) y, si la
+// última hoja de una parte quedaría con poco (menos de un 40 %), se achica
+// todo lo justo para que quepa en una hoja menos (hasta un 75 %). Las partes
+// son lo que va antes y después de cada salto de hoja (.salto).
+function ajustarHojasCr(v) {
+  const medir = () => {
+    const d = v.document, hoja = d.getElementById("hoja");
+    if (!hoja) return;
+    const ANCHO = 995, ALTO = 755;
+    const antes = hoja.style.cssText;
+    hoja.style.width = `${ANCHO}px`;
+    const top0 = hoja.getBoundingClientRect().top;
+    const cortes = [...hoja.querySelectorAll(".salto")].map((x) => x.getBoundingClientRect().top - top0);
+    const fin = hoja.getBoundingClientRect().height;
+    hoja.style.cssText = antes;
+    let zoom = 1;
+    const bordes = [0, ...cortes, fin];
+    for (let i = 0; i < bordes.length - 1; i++) {
+      const alto = bordes[i + 1] - bordes[i];
+      const hojas = alto / ALTO;
+      const enteras = Math.floor(hojas), resto = hojas - enteras;
+      if (enteras >= 1 && resto > 0.001 && resto < 0.4) zoom = Math.min(zoom, (enteras / hojas) * 0.97);
+    }
+    zoom = Math.max(0.75, zoom);
+    let st = d.getElementById("ajuste-hojas");
+    if (!st) { st = d.createElement("style"); st.id = "ajuste-hojas"; d.head.appendChild(st); }
+    st.textContent = zoom < 1 ? `@media print { #hoja { zoom: ${zoom.toFixed(3)} } }` : "";
+  };
+  // Al cargar el logo y las fuentes; y otra vez justo antes de imprimir
+  v.addEventListener("load", medir);
+  v.addEventListener("beforeprint", medir);
+  setTimeout(medir, 300);
 }
 
 // ── Programa anual: lo realizado en un área ──────────────────────────────
