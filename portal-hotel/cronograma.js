@@ -689,7 +689,7 @@ function htmlCalendarioMesCr(filas, impresion = false) {
   const semanas = [];
   for (let i = 0; i < celdas.length; i += 7) semanas.push(celdas.slice(i, i + 7));
   return `
-    <table class="crc${impresion ? " imp" : ""}">
+    <table class="crc${impresion ? " imp" : ""} s${semanas.length}">
       <thead><tr>${["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"].map((d) => `<th><span class="l">${d}</span><span class="s">${d.slice(0, 2)}</span></th>`).join("")}</tr></thead>
       <tbody>${semanas.map((sem) => `<tr>${sem.map((d) => {
         if (!d) return `<td class="crc-fuera"></td>`;
@@ -788,7 +788,12 @@ const CSS_IMP_CR = `
   .crc{width:100%;border-collapse:collapse;table-layout:fixed}
   .crc th{background:#24407C;color:#fff;text-align:center;font-size:10px;padding:4px}
   .crc th .s{display:none}
-  .crc td{border:1px solid #cfd8e6;vertical-align:top;padding:2px 3px;height:112px}
+  .crc td{border:1px solid #cfd8e6;vertical-align:top;padding:2px 3px;height:100px}
+  .crc.s6 td{height:84px} .crc.s6 .crc-it{font-size:8px;line-height:1.2;margin:1px 0}
+  .crc.s4 td{height:120px}
+  /* Nunca empujar el calendario entero a otra hoja: si no cabe, se corta por semana */
+  .crc tbody{break-inside:auto} .crc tr{break-inside:avoid;page-break-inside:avoid}
+  .cab{break-after:avoid;page-break-after:avoid}
   .crc td.crc-fuera{background:#f1f4f9}
   .crc .crc-num{font-weight:800;color:#24407C;font-size:12px}
   .crc .crc-it{font-size:9px;line-height:1.3;border-left:3px solid var(--c);background:#f5f7fb;padding:0 3px;margin:1.5px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
