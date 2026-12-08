@@ -3,6 +3,7 @@
 // sistema genera automáticamente una Orden de Trabajo (OT).
 import express from "express";
 import { supabase } from "../lib/supabaseClient.js";
+import { insertarOrdenConNumero } from "../lib/numeroOrden.js";
 import { requireRol } from "../middleware/auth.js";
 import { logAccion } from "../lib/auditoria.js";
 import { filtrarPorSitio, exigirSitioPermitido } from "../middleware/auth.js";
@@ -79,12 +80,6 @@ router.post("/contratos", async (req, res) => {
   res.status(201).json(data);
 });
 
-// ── Generador de numero_orden legible (ASA-000123) ──────────────────────────
-async function generarNumeroOrden() {
-  const { count } = await supabase.from("asa_ordenes_trabajo").select("id", { count: "exact", head: true });
-  const siguiente = (count || 0) + 1;
-  return `ASA-${String(siguiente).padStart(6, "0")}`;
-}
 
 // ── Órdenes de trabajo ───────────────────────────────────────────────────────
 router.get("/ordenes", async (req, res) => {
@@ -144,13 +139,7 @@ router.post("/reportar", async (req, res) => {
     .eq("activo", true)
     .maybeSingle();
 
-  const numero_orden = await generarNumeroOrden();
-
-  const { data: orden, error } = await supabase
-    .from("asa_ordenes_trabajo")
-    .insert([
-      {
-        numero_orden,
+  const { data: orden, error } = await insertarOrdenConNumero({
         cliente_id,
         sitio_id,
         contrato_id: contrato?.id || null,
@@ -160,10 +149,7 @@ router.post("/reportar", async (req, res) => {
         tipo_plaga_reportada,
         descripcion_cliente,
         fotos_cliente,
-      },
-    ])
-    .select()
-    .single();
+      });
 
   if (error) return res.status(500).json({ error: true, mensaje: error.message });
 
@@ -178,12 +164,12 @@ router.post("/reportar", async (req, res) => {
       cliente_id,
       tipo: "ot_actualizada",
       titulo: "Reporte recibido",
-      mensaje: `Recibimos tu reporte (${numero_orden}). Pronto agendaremos la visita.`,
+      mensaje: `Recibimos tu reporte (${orden.numero_orden}). Pronto agendaremos la visita.`,
       canal: "push",
     },
   ]);
 
-  logAccion(req, { accion: "crear", modulo: "plagas_reportar", registroId: orden.id, descripcion: `OT ${numero_orden} creada desde app cliente` });
+  logAccion(req, { accion: "crear", modulo: "plagas_reportar", registroId: orden.id, descripcion: `OT ${orden.numero_orden} creada desde app cliente` });
   res.status(201).json(orden);
 });
 

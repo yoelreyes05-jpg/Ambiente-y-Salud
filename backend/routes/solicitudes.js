@@ -17,6 +17,7 @@
 // Las escrituras del hotel están permitidas explícitamente en
 // middleware/auth.js (ESCRITURAS_PERMITIDAS_EXTERNAS); el resto sigue en
 // solo lectura para las cuentas externas.
+import { insertarOrdenConNumero } from "../lib/numeroOrden.js";
 import express from "express";
 import { supabase } from "../lib/supabaseClient.js";
 import { logAccion } from "../lib/auditoria.js";
@@ -53,10 +54,6 @@ const esOficina = (req) => !esExterno(req) && !esTecnico(req);
 
 const error500 = (res, e) => res.status(500).json({ error: true, mensaje: e.message || String(e) });
 
-async function generarNumeroOrden() {
-  const { count } = await supabase.from("asa_ordenes_trabajo").select("id", { count: "exact", head: true });
-  return `ASA-${String((count || 0) + 1).padStart(6, "0")}`;
-}
 
 async function registrarEstado(ordenId, anterior, nuevo, req, motivo) {
   await supabase.from("asa_ordenes_trabajo_log").insert([
@@ -387,11 +384,7 @@ router.post("/", async (req, res) => {
     const { data: contrato } = await supabase
       .from("asa_contratos_plagas").select("id").eq("sitio_id", sitio_id).eq("activo", true).limit(1).maybeSingle();
 
-    const numero_orden = await generarNumeroOrden();
-    const { data: orden, error } = await supabase
-      .from("asa_ordenes_trabajo")
-      .insert([{
-        numero_orden,
+    const { data: orden, error } = await insertarOrdenConNumero({
         cliente_id: sitio.cliente_id,
         sitio_id,
         contrato_id: contrato?.id || null,
@@ -408,9 +401,7 @@ router.post("/", async (req, res) => {
         // Si la crea la oficina, la oficina ya la "vio".
         visto_admin_at: esOficina(req) ? new Date().toISOString() : null,
         visto_admin_nombre: esOficina(req) ? req.usuario?.nombre || null : null,
-      }])
-      .select()
-      .single();
+      });
     if (error) throw error;
 
     if (validos.length) {
@@ -441,7 +432,7 @@ router.post("/", async (req, res) => {
 
     const etiqueta = tipo_solicitud === "habitaciones" ? `${validos.length} habitación(es)` : tipo_solicitud === "plaga" ? `reporte de ${tipo_plaga || "plaga"}` : `${validos.length} punto(s)`;
     await registrarEstado(orden.id, null, "solicitada", req, `Solicitud creada: ${etiqueta}`);
-    logAccion(req, { accion: "crear", modulo: "solicitudes", registroId: orden.id, descripcion: `${numero_orden} · ${sitio.nombre} · ${etiqueta}` });
+    logAccion(req, { accion: "crear", modulo: "solicitudes", registroId: orden.id, descripcion: `${orden.numero_orden} · ${sitio.nombre} · ${etiqueta}` });
 
     res.status(201).json({
       ...orden,
