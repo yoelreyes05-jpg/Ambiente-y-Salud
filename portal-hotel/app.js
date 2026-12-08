@@ -426,11 +426,14 @@ function detalleCelda(p) {
   pop.querySelector(".pop-ver")?.addEventListener("click", () => { cerrar(); abrirServicio(verId); });
 }
 
-// ── Imprimir lo realizado (Por hacer) ────────────────────────────────────
+// ── Imprimir (Por hacer) ─────────────────────────────────────────────────
+// Imprime lo que se está viendo, según el filtro de arriba:
+//   Todo              — cada habitación: hecha (con su fecha) o por hacer
+//   Solo lo que falta — las por hacer, con su último servicio o "nunca"
+//   Solo lo hecho     — las hechas con la fecha de su último servicio
 // Una hoja con el nombre del hotel y, villa por villa (o bloque, área…), las
-// habitaciones realizadas con su fecha, en columnas para que quepan muchas en
-// poco espacio. Respeta la villa elegida en el filtro. Al final, firmas.
-function imprimirRealizadasPH(e, tipoNombre) {
+// habitaciones en columnas para que quepan muchas. Respeta la villa elegida.
+function imprimirPH(e, tipoNombre, ver = "") {
   const esVerde = (p) => p.estado === "hecho_hoy" || p.estado === "al_dia";
   const natural = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true });
   const anioHoy = hoyLocal().slice(0, 4);
@@ -441,52 +444,70 @@ function imprimirRealizadasPH(e, tipoNombre) {
     const anio = d.toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" }).slice(0, 4);
     return anio === anioHoy ? dia : `${dia} ${anio.slice(2)}`;
   };
+  const esHab = /habitaci/i.test(tipoNombre || "habitación");
+  const nombreTipo = esHab ? "Habitaciones" : String(tipoNombre || "Puntos");
+  const a_o = esHab ? "as" : "os";
+  const MODO = {
+    "": { titulo: `Estado de ${nombreTipo.toLowerCase()}`, entra: () => true, vacio: "No hay nada para imprimir con este filtro." },
+    rojo: { titulo: `${nombreTipo} por hacer`, entra: (p) => !esVerde(p), vacio: "No falta nada por hacer: no hay nada para imprimir." },
+    verde: { titulo: `${nombreTipo} realizad${a_o}`, entra: esVerde, vacio: "Todavía no hay nada realizado para imprimir con este filtro." },
+  }[ver] || null;
+  const modo = MODO || { titulo: nombreTipo, entra: () => true, vacio: "" };
   const areas = e.areas.filter((a) => !PH_AREA || String(a.id || "sin_area") === PH_AREA);
   const delArea = (a) => e.puntos.filter((p) => String(p.area_id || "sin_area") === String(a.id || "sin_area"));
   const todos = areas.flatMap(delArea);
   const hechos = todos.filter(esVerde);
-  if (!hechos.length) return alert("Todavía no hay nada realizado para imprimir con este filtro.");
+  const salen = todos.filter(modo.entra);
+  if (!salen.length) return alert(modo.vacio);
   const pct = todos.length ? Math.round((hechos.length / todos.length) * 100) : 0;
   const fechas = hechos.map((p) => p.hora || p.ultima_inspeccion).filter(Boolean).sort();
-  const rango = fechas.length ? `${fecha(fechas[0])} al ${fecha(fechas[fechas.length - 1])}` : "";
-  const esHab = /habitaci/i.test(tipoNombre || "habitación");
-  const nombreTipo = esHab ? "Habitaciones" : String(tipoNombre || "Puntos");
+  const rango = ver !== "rojo" && fechas.length ? `del ${fecha(fechas[0])} al ${fecha(fechas[fechas.length - 1])}` : "";
   const area1 = areas.length === 1 ? areas[0] : null;
+  // Qué dice cada casilla
+  const celda = (p) => {
+    const n = esc(p.numero_habitacion || p.codigo_visible);
+    if (esVerde(p)) return `<div class="ok"><b>${n}</b><span>${esc(corta(p.hora || p.ultima_inspeccion))}</span></div>`;
+    if (p.estado === "no_realizado") return `<div class="nopudo"><b>${n}</b><span>No se pudo</span></div>`;
+    if (ver === "rojo") return `<div class="falta"><b>${n}</b><span>${p.ultima_inspeccion ? `últ. ${esc(corta(p.ultima_inspeccion))}` : "Nunca"}</span></div>`;
+    return `<div class="falta"><b>${n}</b><span>Por hacer</span></div>`;
+  };
   const bloques = areas.map((a) => {
     const lista = delArea(a);
-    const hs = lista.filter(esVerde).sort((x, y) => natural(x.numero_habitacion || x.codigo_visible, y.numero_habitacion || y.codigo_visible));
+    const hs = lista.filter(modo.entra).sort((x, y) => natural(x.numero_habitacion || x.codigo_visible, y.numero_habitacion || y.codigo_visible));
     if (!hs.length) return "";
-    const faltan = lista.length - hs.length;
+    const nHechos = lista.filter(esVerde).length;
+    const faltan = lista.length - nHechos;
+    const resumen = ver === "rojo" ? `${faltan} por hacer de ${lista.length}` : `${nHechos} de ${lista.length} realizad${a_o}${faltan ? ` · ${faltan} por hacer` : " · completa ✓"}`;
     return `
       <section class="imp-hab-bloque">
-        <div class="imp-hab-cab">
-          <span>${etiquetaArea(a.nombre, a.agrupacion)}</span>
-          <span>${hs.length} de ${lista.length} realizad${esHab ? "as" : "os"}${faltan ? ` · ${faltan} por hacer` : " · completa ✓"}</span>
-        </div>
-        <div class="imp-hab-grid">
-          ${hs.map((p) => `<div><b>${esc(p.numero_habitacion || p.codigo_visible)}</b><span>${esc(corta(p.hora || p.ultima_inspeccion))}</span></div>`).join("")}
-        </div>
+        <div class="imp-hab-cab"><span>${etiquetaArea(a.nombre, a.agrupacion)}</span><span>${resumen}</span></div>
+        <div class="imp-hab-grid${ver === "verde" ? "" : " ancha"}">${hs.map(celda).join("")}</div>
       </section>`;
   }).join("");
+  const nota = ver === "rojo"
+    ? `Cada ${esHab ? "habitación" : "punto"} por hacer con la fecha de su último servicio («Nunca» si no se ha hecho). «No se pudo»: el técnico lo intentó y sigue pendiente.`
+    : ver === "verde"
+      ? `Cada ${esHab ? "habitación" : "punto"} con la fecha de su último servicio dentro del ciclo de fumigación.`
+      : `En verde, realizad${a_o} con su fecha; en rojo, por hacer; en amarillo, se intentó y no se pudo.`;
   const html = `
     <div class="imp-hab">
       <div class="imp-hab-hotel">
         <div><div class="h">${esc(PLANTA.nombre)}</div>
-          <div class="s">${esc(nombreTipo)} realizadas${area1 ? ` · ${esc(area1.nombre || "")}` : ""}${rango ? ` · del ${esc(rango)}` : ""}</div></div>
+          <div class="s">${esc(modo.titulo)}${area1 ? ` · ${esc(area1.nombre || "")}` : ""}${rango ? ` · ${esc(rango)}` : ""}</div></div>
         <div class="imp-hab-kpis">
-          <div><b>${hechos.length}</b><span>realizadas</span></div>
+          <div><b>${hechos.length}</b><span>realizad${a_o}</span></div>
           <div><b>${todos.length - hechos.length}</b><span>por hacer</span></div>
           <div><b>${pct}%</b><span>avance del ciclo</span></div>
         </div>
       </div>
-      <p class="imp-hab-nota">Cada ${esHab ? "habitación" : "punto"} con la fecha de su último servicio dentro del ciclo de fumigación.</p>
+      <p class="imp-hab-nota">${nota}</p>
       ${bloques}
       <div class="imp-hab-firmas">
         <div>Revisado por (hotel)<span></span><small>Nombre, cargo y firma</small></div>
         <div>Técnico de Ambiente y Salud<span></span><small>Nombre y firma</small></div>
       </div>
     </div>`;
-  imprimirEnPaginaP(`${nombreTipo} realizadas · ${fecha(hoyLocal())}`, html);
+  imprimirEnPaginaP(`${modo.titulo} · ${fecha(hoyLocal())}`, html);
 }
 
 async function vistaPendientes(cuerpo) {
@@ -545,7 +566,7 @@ async function vistaPendientes(cuerpo) {
         <option value="rojo"${PH_VER === "rojo" ? " selected" : ""}>Solo lo que falta</option>
         <option value="verde"${PH_VER === "verde" ? " selected" : ""}>Solo lo hecho</option>
       </select>
-      <button class="btn principal" id="ph-imprimir" title="Lista de lo realizado, con su fecha, lista para imprimir">🖨 Imprimir realizadas</button>
+      <button class="btn principal" id="ph-imprimir" title="Imprime lo que estás viendo: todo, solo lo que falta o solo lo hecho">🖨 Imprimir</button>
       ${e.areas.length > 1 ? `<select class="btn" id="ph-area">
         <option value="">${conGrupo.length ? `Todas las ${esc(tituloGrupo.toLowerCase())}s` : "Todas las áreas"}</option>
         ${e.areas.map((a) => `<option value="${esc(String(a.id || "sin_area"))}"${String(a.id || "sin_area") === PH_AREA ? " selected" : ""}>${esc((AGRUPACION_INFO[a.agrupacion]?.ic || "") + " " + (a.nombre || "Sin área"))}${a.por_hacer ? ` · ${a.por_hacer} por hacer` : " · completa"}</option>`).join("")}
@@ -621,7 +642,7 @@ async function vistaPendientes(cuerpo) {
       Toca un punto hecho hoy para ver el servicio completo.
     </p>`;
 
-  $("#ph-imprimir")?.addEventListener("click", () => imprimirRealizadasPH(e, tipoNombre));
+  $("#ph-imprimir")?.addEventListener("click", () => imprimirPH(e, tipoNombre, PH_VER));
   $("#ph-tipo").addEventListener("change", (ev) => { PH_TIPO = ev.target.value; vistaPendientes(cuerpo); });
   $("#ph-ver").addEventListener("change", (ev) => { PH_VER = ev.target.value; vistaPendientes(cuerpo); });
   // Tocar una habitación: cuándo se hizo, quién, y el servicio completo

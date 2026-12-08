@@ -710,6 +710,9 @@ details.ar-plegable[open]>summary{margin-bottom:10px}
 .imp-hab-grid div{display:flex;justify-content:space-between;gap:4px;padding:2px 6px;border-right:1px solid #eef1f6;border-bottom:1px solid #eef1f6;font-size:10.5px;line-height:1.35}
 .imp-hab-grid div b{color:#0f172a}
 .imp-hab-grid div span{color:#2e7d32;font-weight:600;white-space:nowrap}
+.imp-hab-grid.ancha{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.imp-hab-grid div.falta{background:#fdf2f2}.imp-hab-grid div.falta span{color:#b91c1c}
+.imp-hab-grid div.nopudo{background:#fefbe8}.imp-hab-grid div.nopudo span{color:#a16207}
 .imp-hab-firmas{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:22px;break-inside:avoid;page-break-inside:avoid}
 .imp-hab-firmas div{font-size:10.5px;font-weight:700;color:#334155}
 .imp-hab-firmas span{display:block;border-bottom:1px solid #334155;height:26px}
