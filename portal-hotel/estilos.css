@@ -670,3 +670,26 @@ details.ar-plegable[open]>summary{margin-bottom:10px}
   .cra-lista{grid-template-columns:1fr}
 }
 
+/* ── Enviar habitaciones por lotes (una villa / bloque por lote) ─────────*/
+.hab-modo{border:1.5px solid var(--azul-claro);background:var(--azul-pastel);border-radius:12px;padding:10px 12px;margin:4px 0 12px}
+.hab-modo h3{margin:0 0 6px;font-size:14px;color:var(--azul-osc)}
+.hab-opc{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1.5px solid var(--borde);border-radius:10px;padding:8px 10px;margin:6px 0;cursor:pointer}
+.hab-opc:has(input:checked){border-color:var(--azul);box-shadow:0 0 0 2px rgba(50,83,156,.12)}
+.hab-opc input{margin-top:4px}
+.hab-opc b{display:block;font-size:14px}.hab-opc span{font-size:12.5px;color:var(--suave)}
+.villa-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.villa-cab .grupo-hab-titulo{margin:0}
+.villa-atajos{display:flex;gap:6px;flex-wrap:wrap}
+.villa-atajos button{font-size:12px;padding:4px 9px;border-radius:8px;border:1px solid var(--borde);background:#fff;font-weight:600;color:var(--texto)}
+.villa-atajos button.prim{border-color:var(--azul);color:var(--azul)}
+.lote-chip{font-size:11px;font-weight:800;color:#fff;background:var(--azul);border-radius:999px;padding:2px 9px;margin-left:4px;text-transform:none;letter-spacing:0}
+.grupo-hab.con-lote{border-left:4px solid var(--azul);padding-left:9px}
+.resumen-lotes{border:1.5px solid var(--verde-borde);background:var(--verde-claro);border-radius:12px;padding:10px 12px;margin-top:12px}
+.resumen-lotes h3{margin:0 0 8px;font-size:14px;color:var(--verde)}
+.resumen-lotes .lote{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:#fff;border-radius:9px;padding:7px 10px;margin:5px 0;border:1px solid #d9e9db}
+.resumen-lotes .n{background:var(--verde);color:#fff;font-weight:800;border-radius:8px;padding:3px 8px;font-size:12.5px;white-space:nowrap}
+.resumen-lotes .d b{display:block;font-size:14px}.resumen-lotes .d span{font-size:12px;color:var(--suave)}
+.resumen-lotes .f{font-size:12.5px;font-weight:700;color:var(--azul-osc);white-space:nowrap}
+.resumen-lotes .f-lote{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid var(--borde);border-radius:6px}
+@media (max-width:560px){.resumen-lotes .lote{grid-template-columns:auto 1fr}.resumen-lotes .f,.resumen-lotes .f-lote{grid-column:2}}
+

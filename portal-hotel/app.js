@@ -1090,7 +1090,8 @@ function filaSolicitud(o) {
             <div class="meta"><strong style="color:var(--verde)">${p.hechos} hechas</strong> ·
               <strong style="color:var(--rojo)">${p.pendientes + p.no_realizados} por hacer</strong> de ${p.total}</div>
             <div class="barra-sol"><span style="width:${pct}%"></span></div>` : ""}
-          ${o.tipo_plaga_reportada || o.descripcion_cliente ? `<div class="meta">${esc([o.tipo_plaga_reportada, o.descripcion_cliente].filter(Boolean).join(" · "))}</div>` : ""}
+          ${/^Lote \d+ de \d+/.test(o.descripcion_cliente || "") ? `<div class="meta"><strong style="color:var(--azul)">📦 ${esc(o.descripcion_cliente)}</strong></div>`
+            : o.tipo_plaga_reportada || o.descripcion_cliente ? `<div class="meta">${esc([o.tipo_plaga_reportada, o.descripcion_cliente].filter(Boolean).join(" · "))}</div>` : ""}
           ${o.recibido_tecnico_nombre ? `<div class="meta">✓ Recibida por ${esc(o.recibido_tecnico_nombre)}</div>` : ""}
           ${o.incidencia?.certificado ? `<div class="meta"><span class="marca ok">📄 Certificado listo — ábrela para descargarlo</span></div>` : ""}
         </div>
@@ -1296,8 +1297,21 @@ async function formularioHabitaciones(orden = null) {
         <small id="hab-aviso"></small>
       </label>
       ${orden ? "" : `
+      <div class="hab-modo">
+        <h3>¿Cómo quieres enviarlas?</h3>
+        <label class="hab-opc"><input type="radio" name="modo" value="lotes" checked />
+          <div><b>Por lotes: un lote por villa</b><span>Las habitaciones marcadas de cada villa (o bloque) van juntas en su propio lote. El técnico recibe cada lote aparte y ves el avance de cada uno.</span></div></label>
+        <label class="hab-opc"><input type="radio" name="modo" value="una" />
+          <div><b>Todo en una sola solicitud</b><span>Todas las habitaciones juntas, como antes.</span></div></label>
+        <label class="campo" id="hab-fechas-lote" style="margin:8px 0 0">Fecha de los lotes
+          <select name="fechas_lote">
+            <option value="misma">Todos para la misma fecha</option>
+            <option value="por_dia">Un lote por día, en orden (desde la fecha de abajo)</option>
+            <option value="manual">Elegir la fecha de cada lote</option>
+          </select></label>
+      </div>
       <div class="fila-campos">
-        <label class="campo">¿Para cuándo?
+        <label class="campo"><span id="hab-lbl-fecha">¿Para cuándo?</span>
           <input type="date" name="fecha" value="${hoyLocal()}" min="${hoyLocal()}" />
         </label>
         <label class="campo">Urgencia
@@ -1316,6 +1330,7 @@ async function formularioHabitaciones(orden = null) {
         <button type="button" class="btn" id="hab-limpiar">Limpiar</button>
       </div>
       <div id="hab-grid"></div>
+      <div id="hab-lotes"></div>
       <div class="acciones" style="margin:12px 0 0">
         <button type="submit" class="btn principal" id="hab-enviar">${orden ? "Agregar" : "Enviar al técnico"}</button>
         <button type="button" class="btn" id="hab-cancelar">Cancelar</button>
@@ -1357,10 +1372,18 @@ async function formularioHabitaciones(orden = null) {
       <span><i class="punto-verde"></i> Enviada o hecha</span>
       <span><i style="background:var(--azul)"></i> Elegida para enviar</span>
     </div>`;
-  q("#hab-grid").innerHTML = leyenda + [...porArea.entries()].sort(([a], [b]) => String(a).localeCompare(String(b), "es", { numeric: true, sensitivity: "base" }))
-    .map(([area, lista]) => `
-      <div class="grupo-hab">
-        <div class="grupo-hab-titulo">${etiquetaArea(area, agrupDe.get(area))}</div>
+  const areasOrden = [...porArea.entries()].sort(([a], [b]) => String(a).localeCompare(String(b), "es", { numeric: true, sensitivity: "base" }));
+  q("#hab-grid").innerHTML = leyenda + areasOrden
+    .map(([area, lista], ai) => `
+      <div class="grupo-hab" data-area="${ai}">
+        <div class="villa-cab">
+          <div class="grupo-hab-titulo">${etiquetaArea(area, agrupDe.get(area))} <span class="lote-chip" hidden></span></div>
+          <div class="villa-atajos">
+            <button type="button" class="prim" data-todo="${ai}" title="Todas las habitaciones de esta área que no están hechas ni enviadas">✓ Toda</button>
+            <button type="button" data-rojas="${ai}" title="Solo las que están por hacer (rojas)">Solo por hacer</button>
+            <button type="button" data-quitar="${ai}">Quitar</button>
+          </div>
+        </div>
         ${porPiso(lista).map(([piso, delPiso]) => `
         ${piso ? `<div class="sub-piso">${esc(textoPiso(piso))}</div>` : ""}
         <div class="semaforo">
@@ -1372,9 +1395,67 @@ async function formularioHabitaciones(orden = null) {
       </div>`)
     .join("");
 
+  // Lotes: cada área (villa, bloque, edificio) con habitaciones marcadas, en el orden de la lista
+  const porLotes = () => !orden && raiz.querySelector('input[name="modo"]:checked')?.value !== "una";
+  const lotes = () => areasOrden.map(([area, lista]) => ({ area, etiqueta: etiquetaArea(area, agrupDe.get(area)), habs: lista.filter((h) => elegidas.has(h.id)) }))
+    .filter((l) => l.habs.length);
+  const natural = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true });
+  // "201 a 206, 211, 213 a 216"
+  const rangos = (habs) => {
+    const ns = habs.map((h) => h.numero_habitacion || h.codigo_visible).sort(natural);
+    const out = [];
+    for (let i = 0; i < ns.length; i++) {
+      let j = i;
+      while (j + 1 < ns.length && /^\d+$/.test(ns[j]) && /^\d+$/.test(ns[j + 1]) && Number(ns[j + 1]) === Number(ns[j]) + 1) j++;
+      out.push(j - i >= 2 ? `${ns[i]} a ${ns[j]}` : ns.slice(i, j + 1).join(", "));
+      i = j;
+    }
+    return out.join(", ");
+  };
+  const fechaLote = (i) => {
+    const base = raiz.querySelector('input[name="fecha"]')?.value || hoyLocal();
+    const modo = raiz.querySelector('select[name="fechas_lote"]')?.value;
+    if (modo === "manual") return raiz.querySelector(`[data-fecha-lote="${i}"]`)?.value || base;
+    if (modo === "por_dia") { const d = new Date(base + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); }
+    return base;
+  };
+  const diaCorto = (f) => { const t = new Date(f + "T12:00:00").toLocaleDateString("es-DO", { weekday: "short", day: "numeric", month: "short" }); return t.charAt(0).toUpperCase() + t.slice(1); };
   function pintar() {
     raiz.querySelectorAll(".celda.elegible").forEach((b) => b.classList.toggle("elegida", elegidas.has(b.dataset.id)));
-    q("#hab-contador").textContent = elegidas.size === 1 ? "1 habitación elegida" : `${elegidas.size} habitaciones elegidas`;
+    const ls = lotes();
+    q("#hab-contador").textContent = `${elegidas.size === 1 ? "1 habitación elegida" : `${elegidas.size} habitaciones elegidas`}${ls.length > 1 ? ` en ${ls.length} áreas` : ""}`;
+    const enLotes = porLotes();
+    if (!orden) {
+      q("#hab-fechas-lote").hidden = !enLotes;
+      q("#hab-lbl-fecha").textContent = enLotes ? "Fecha (del primer lote)" : "¿Para cuándo?";
+    }
+    raiz.querySelectorAll(".grupo-hab[data-area]").forEach((g) => {
+      const ai = Number(g.dataset.area);
+      const n = areasOrden[ai][1].filter((h) => elegidas.has(h.id)).length;
+      const k = ls.findIndex((l) => l.area === areasOrden[ai][0]);
+      const chip = g.querySelector(".lote-chip");
+      chip.hidden = !n;
+      chip.textContent = enLotes ? `Lote ${k + 1} · ${n} hab.` : `${n} elegida${n === 1 ? "" : "s"}`;
+      g.classList.toggle("con-lote", !!n);
+    });
+    const caja = q("#hab-lotes");
+    const manual = raiz.querySelector('select[name="fechas_lote"]')?.value === "manual";
+    // Las fechas escritas a mano se conservan al repintar
+    const previas = {};
+    caja.querySelectorAll("[data-fecha-lote]").forEach((x) => { previas[x.dataset.area] = x.value; });
+    caja.innerHTML = enLotes && ls.length ? `
+      <div class="resumen-lotes">
+        <h3>📦 Se ${ls.length === 1 ? "enviará 1 lote" : `enviarán ${ls.length} lotes`}</h3>
+        ${ls.map((l, i) => `
+          <div class="lote">
+            <span class="n">Lote ${i + 1}</span>
+            <div class="d"><b>${l.etiqueta}</b><span>${l.habs.length} ${l.habs.length === 1 ? "habitación" : "habitaciones"}: ${esc(rangos(l.habs))}</span></div>
+            ${manual ? `<input type="date" class="f-lote" data-fecha-lote="${i}" data-area="${esc(l.area)}" min="${hoyLocal()}" value="${esc(previas[l.area] || raiz.querySelector('input[name="fecha"]').value)}" />`
+              : `<span class="f">${esc(diaCorto(fechaLote(i)))}</span>`}
+          </div>`).join("")}
+      </div>` : "";
+    const btn = q("#hab-enviar");
+    if (!btn.disabled) btn.textContent = orden ? "Agregar" : enLotes && ls.length > 1 ? `Enviar ${ls.length} lotes al técnico` : "Enviar al técnico";
   }
   raiz.querySelectorAll(".celda.elegible").forEach((b) =>
     b.addEventListener("click", () => {
@@ -1395,6 +1476,14 @@ async function formularioHabitaciones(orden = null) {
       : numeros.length ? `<span style="color:var(--verde)">Todas encontradas ✓</span>` : "";
     pintar();
   });
+  const elegibles = (ai, soloRojas) => areasOrden[ai][1].filter((h) => {
+    const c = colorHabitacion(h).clase;
+    return soloRojas ? c === "rojo" : c !== "verde";
+  });
+  raiz.querySelectorAll("[data-todo]").forEach((b) => b.addEventListener("click", () => { elegibles(Number(b.dataset.todo), false).forEach((h) => elegidas.add(h.id)); pintar(); }));
+  raiz.querySelectorAll("[data-rojas]").forEach((b) => b.addEventListener("click", () => { elegibles(Number(b.dataset.rojas), true).forEach((h) => elegidas.add(h.id)); pintar(); }));
+  raiz.querySelectorAll("[data-quitar]").forEach((b) => b.addEventListener("click", () => { areasOrden[Number(b.dataset.quitar)][1].forEach((h) => elegidas.delete(h.id)); pintar(); }));
+  raiz.querySelectorAll('input[name="modo"], select[name="fechas_lote"], input[name="fecha"]').forEach((x) => x.addEventListener("change", pintar));
   q("#hab-limpiar").addEventListener("click", () => { elegidas.clear(); q("#hab-texto").value = ""; q("#hab-aviso").innerHTML = ""; pintar(); });
   q("#hab-cancelar").addEventListener("click", cerrar);
 
@@ -1409,6 +1498,35 @@ async function formularioHabitaciones(orden = null) {
         cerrar();
         detalleSolicitud($("#cuerpo"), orden.id);
         if (r.repetidos) alert(`${r.agregados} agregadas. ${r.repetidos} ya estaban en la solicitud.`);
+      } else if (porLotes() && lotes().length > 1) {
+        const fd = new FormData(ev.target);
+        const ls = lotes();
+        const nota = (fd.get("nota") || "").trim();
+        const hechas = [];
+        try {
+          for (let i = 0; i < ls.length; i++) {
+            btn.textContent = `Enviando lote ${i + 1} de ${ls.length}…`;
+            const nombre = ls[i].area || "Sin área";
+            const o = await POST("/solicitudes", {
+              sitio_id: PLANTA.id,
+              tipo_solicitud: "habitaciones",
+              punto_ids: ls[i].habs.map((h) => h.id),
+              fecha_requerida: fechaLote(i),
+              prioridad: fd.get("prioridad") || "normal",
+              descripcion: `Lote ${i + 1} de ${ls.length} · ${nombre}${nota ? ` · ${nota}` : ""}`,
+            });
+            hechas.push(`${esc(o.numero_orden || "")} (${esc(nombre)})`);
+          }
+        } catch (e) {
+          if (hechas.length) {
+            AVISO_ORDEN = `Se enviaron ${hechas.length} de ${ls.length} lotes: ${hechas.join(", ")}. <strong style="color:var(--rojo)">No se pudo enviar el resto: ${esc(e.message)}</strong>. Vuelve a enviar las habitaciones que faltan.`;
+            await pintarPestana();
+            return;
+          }
+          throw e;
+        }
+        AVISO_ORDEN = `Listo. Enviaste <strong>${ls.length} lotes</strong> (${elegidas.size} habitaciones): ${hechas.join(", ")}. El técnico ya los ve en su teléfono.`;
+        await pintarPestana();
       } else {
         const fd = new FormData(ev.target);
         const o = await POST("/solicitudes", {
