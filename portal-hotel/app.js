@@ -426,6 +426,69 @@ function detalleCelda(p) {
   pop.querySelector(".pop-ver")?.addEventListener("click", () => { cerrar(); abrirServicio(verId); });
 }
 
+// ── Imprimir lo realizado (Por hacer) ────────────────────────────────────
+// Una hoja con el nombre del hotel y, villa por villa (o bloque, área…), las
+// habitaciones realizadas con su fecha, en columnas para que quepan muchas en
+// poco espacio. Respeta la villa elegida en el filtro. Al final, firmas.
+function imprimirRealizadasPH(e, tipoNombre) {
+  const esVerde = (p) => p.estado === "hecho_hoy" || p.estado === "al_dia";
+  const natural = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true });
+  const anioHoy = hoyLocal().slice(0, 4);
+  const corta = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const dia = d.toLocaleDateString("es-DO", { day: "numeric", month: "short", timeZone: "America/Santo_Domingo" }).replace(".", "");
+    const anio = d.toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" }).slice(0, 4);
+    return anio === anioHoy ? dia : `${dia} ${anio.slice(2)}`;
+  };
+  const areas = e.areas.filter((a) => !PH_AREA || String(a.id || "sin_area") === PH_AREA);
+  const delArea = (a) => e.puntos.filter((p) => String(p.area_id || "sin_area") === String(a.id || "sin_area"));
+  const todos = areas.flatMap(delArea);
+  const hechos = todos.filter(esVerde);
+  if (!hechos.length) return alert("Todavía no hay nada realizado para imprimir con este filtro.");
+  const pct = todos.length ? Math.round((hechos.length / todos.length) * 100) : 0;
+  const fechas = hechos.map((p) => p.hora || p.ultima_inspeccion).filter(Boolean).sort();
+  const rango = fechas.length ? `${fecha(fechas[0])} al ${fecha(fechas[fechas.length - 1])}` : "";
+  const esHab = /habitaci/i.test(tipoNombre || "habitación");
+  const nombreTipo = esHab ? "Habitaciones" : String(tipoNombre || "Puntos");
+  const area1 = areas.length === 1 ? areas[0] : null;
+  const bloques = areas.map((a) => {
+    const lista = delArea(a);
+    const hs = lista.filter(esVerde).sort((x, y) => natural(x.numero_habitacion || x.codigo_visible, y.numero_habitacion || y.codigo_visible));
+    if (!hs.length) return "";
+    const faltan = lista.length - hs.length;
+    return `
+      <section class="imp-hab-bloque">
+        <div class="imp-hab-cab">
+          <span>${etiquetaArea(a.nombre, a.agrupacion)}</span>
+          <span>${hs.length} de ${lista.length} realizad${esHab ? "as" : "os"}${faltan ? ` · ${faltan} por hacer` : " · completa ✓"}</span>
+        </div>
+        <div class="imp-hab-grid">
+          ${hs.map((p) => `<div><b>${esc(p.numero_habitacion || p.codigo_visible)}</b><span>${esc(corta(p.hora || p.ultima_inspeccion))}</span></div>`).join("")}
+        </div>
+      </section>`;
+  }).join("");
+  const html = `
+    <div class="imp-hab">
+      <div class="imp-hab-hotel">
+        <div><div class="h">${esc(PLANTA.nombre)}</div>
+          <div class="s">${esc(nombreTipo)} realizadas${area1 ? ` · ${esc(area1.nombre || "")}` : ""}${rango ? ` · del ${esc(rango)}` : ""}</div></div>
+        <div class="imp-hab-kpis">
+          <div><b>${hechos.length}</b><span>realizadas</span></div>
+          <div><b>${todos.length - hechos.length}</b><span>por hacer</span></div>
+          <div><b>${pct}%</b><span>avance del ciclo</span></div>
+        </div>
+      </div>
+      <p class="imp-hab-nota">Cada ${esHab ? "habitación" : "punto"} con la fecha de su último servicio dentro del ciclo de fumigación.</p>
+      ${bloques}
+      <div class="imp-hab-firmas">
+        <div>Revisado por (hotel)<span></span><small>Nombre, cargo y firma</small></div>
+        <div>Técnico de Ambiente y Salud<span></span><small>Nombre y firma</small></div>
+      </div>
+    </div>`;
+  imprimirEnPaginaP(`${nombreTipo} realizadas · ${fecha(hoyLocal())}`, html);
+}
+
 async function vistaPendientes(cuerpo) {
   const qs = new URLSearchParams({ sitio_id: PLANTA.id });
   if (PH_TIPO) qs.set("tipo", PH_TIPO);
@@ -482,6 +545,7 @@ async function vistaPendientes(cuerpo) {
         <option value="rojo"${PH_VER === "rojo" ? " selected" : ""}>Solo lo que falta</option>
         <option value="verde"${PH_VER === "verde" ? " selected" : ""}>Solo lo hecho</option>
       </select>
+      <button class="btn principal" id="ph-imprimir" title="Lista de lo realizado, con su fecha, lista para imprimir">🖨 Imprimir realizadas</button>
       ${e.areas.length > 1 ? `<select class="btn" id="ph-area">
         <option value="">${conGrupo.length ? `Todas las ${esc(tituloGrupo.toLowerCase())}s` : "Todas las áreas"}</option>
         ${e.areas.map((a) => `<option value="${esc(String(a.id || "sin_area"))}"${String(a.id || "sin_area") === PH_AREA ? " selected" : ""}>${esc((AGRUPACION_INFO[a.agrupacion]?.ic || "") + " " + (a.nombre || "Sin área"))}${a.por_hacer ? ` · ${a.por_hacer} por hacer` : " · completa"}</option>`).join("")}
@@ -557,6 +621,7 @@ async function vistaPendientes(cuerpo) {
       Toca un punto hecho hoy para ver el servicio completo.
     </p>`;
 
+  $("#ph-imprimir")?.addEventListener("click", () => imprimirRealizadasPH(e, tipoNombre));
   $("#ph-tipo").addEventListener("change", (ev) => { PH_TIPO = ev.target.value; vistaPendientes(cuerpo); });
   $("#ph-ver").addEventListener("change", (ev) => { PH_VER = ev.target.value; vistaPendientes(cuerpo); });
   // Tocar una habitación: cuándo se hizo, quién, y el servicio completo

@@ -693,3 +693,25 @@ details.ar-plegable[open]>summary{margin-bottom:10px}
 .resumen-lotes .f-lote{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid var(--borde);border-radius:6px}
 @media (max-width:560px){.resumen-lotes .lote{grid-template-columns:auto 1fr}.resumen-lotes .f,.resumen-lotes .f-lote{grid-column:2}}
 
+/* ── Impresión: habitaciones realizadas (Por hacer) ──────────────────────*/
+.imp-hab{font-size:11px}
+.imp-hab-hotel{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#EAF0F8;border-left:5px solid var(--azul);border-radius:8px;padding:10px 14px;margin-bottom:6px}
+.imp-hab-hotel .h{font-size:19px;font-weight:800;color:var(--azul-osc);letter-spacing:.2px}
+.imp-hab-hotel .s{font-size:11.5px;color:#475569;margin-top:2px}
+.imp-hab-kpis{display:flex;gap:8px}
+.imp-hab-kpis div{background:#fff;border:1px solid #d6dce8;border-radius:7px;padding:4px 10px;text-align:center;min-width:70px}
+.imp-hab-kpis b{display:block;font-size:16px;color:var(--azul-osc);line-height:1.1}
+.imp-hab-kpis span{font-size:9.5px;color:#64748b}
+.imp-hab-nota{font-size:9.5px;color:#64748b;margin:0 0 8px}
+.imp-hab-bloque{margin:0 0 8px;break-inside:avoid;page-break-inside:avoid}
+.imp-hab-cab{display:flex;justify-content:space-between;gap:10px;background:var(--azul);color:#fff;font-weight:700;font-size:11.5px;padding:3px 9px;border-radius:5px 5px 0 0}
+.imp-hab-cab span:last-child{font-weight:500;font-size:10px}
+.imp-hab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));border:1px solid #d6dce8;border-top:0;border-radius:0 0 5px 5px}
+.imp-hab-grid div{display:flex;justify-content:space-between;gap:4px;padding:2px 6px;border-right:1px solid #eef1f6;border-bottom:1px solid #eef1f6;font-size:10.5px;line-height:1.35}
+.imp-hab-grid div b{color:#0f172a}
+.imp-hab-grid div span{color:#2e7d32;font-weight:600;white-space:nowrap}
+.imp-hab-firmas{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:22px;break-inside:avoid;page-break-inside:avoid}
+.imp-hab-firmas div{font-size:10.5px;font-weight:700;color:#334155}
+.imp-hab-firmas span{display:block;border-bottom:1px solid #334155;height:26px}
+.imp-hab-firmas small{display:block;font-weight:400;color:#64748b;font-size:9.5px;margin-top:2px}
+
