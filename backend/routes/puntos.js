@@ -1295,6 +1295,127 @@ router.get("/exportar", async (req, res) => {
   res.end();
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /puntos/exportar-areas
+//
+// Excel con TODAS las áreas activas de todas las plantas que el usuario puede
+// ver: hoja "Áreas" (una fila por área, con sus puntos por tipo) y hoja
+// "Resumen por planta". Las plantas dadas de baja no salen.
+// ─────────────────────────────────────────────────────────────────────────────
+const AGRUPACION_TXT = { bloque: "Bloque", villa: "Villa", edificio: "Edificio", torre: "Torre", otro: "Área" };
+
+router.get("/exportar-areas", requireRol("operaciones", "comercial"), async (req, res) => {
+  let sitios, areas, puntos;
+  try {
+    const r = await filtrarPorSitio(
+      supabase.from("asa_sitios").select("id, nombre, asa_clientes(razon_social, nombre_contacto)").eq("activo", true).order("nombre"),
+      req, "id");
+    if (r.error) throw r.error;
+    sitios = r.data || [];
+    const ids = sitios.map((s) => s.id);
+    areas = ids.length ? await traerTodo(() => supabase.from("asa_areas").select("*")
+      .in("sitio_id", ids).eq("activo", true).order("sitio_id").order("orden").order("nombre").order("id")) : [];
+    puntos = ids.length ? await traerTodo(() => supabase.from("asa_v_puntos_estado").select("id, sitio_id, area_id, tipo_nombre")
+      .in("sitio_id", ids).order("id")) : [];
+  } catch (e) {
+    return res.status(500).json({ error: true, mensaje: e.message });
+  }
+
+  const sitioDe = new Map(sitios.map((s) => [s.id, s]));
+  const porArea = new Map();
+  const tipos = new Set();
+  for (const p of puntos) {
+    const t = p.tipo_nombre || "Sin tipo";
+    tipos.add(t);
+    if (!porArea.has(p.area_id)) porArea.set(p.area_id, {});
+    const m = porArea.get(p.area_id);
+    m[t] = (m[t] || 0) + 1;
+  }
+  const listaTipos = [...tipos].sort((a, b) => a.localeCompare(b, "es"));
+
+  // Orden: planta (alfabético) y dentro, el orden del área
+  areas.sort((a, b) =>
+    String(sitioDe.get(a.sitio_id)?.nombre || "").localeCompare(String(sitioDe.get(b.sitio_id)?.nombre || ""), "es") ||
+    (a.orden ?? 0) - (b.orden ?? 0) || String(a.nombre || "").localeCompare(String(b.nombre || ""), "es", { numeric: true }));
+
+  const VERDE = "FF16A34A", AZUL = "FF1E3A8A", GRIS = "FFF1F5F9";
+  const cabecera = (ws, n) => {
+    const f = ws.getRow(1);
+    f.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    f.fill = { type: "pattern", pattern: "solid", fgColor: { argb: VERDE } };
+    f.alignment = { vertical: "middle", wrapText: true };
+    f.height = 30;
+    ws.views = [{ state: "frozen", ySplit: 1, xSplit: 2 }];
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: n } };
+  };
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Ambiente y Salud RD (ASA SRL)";
+  wb.created = new Date();
+
+  const ws = wb.addWorksheet("Áreas");
+  ws.columns = [
+    { header: "Planta / Hotel", key: "planta", width: 30 },
+    { header: "Área", key: "area", width: 34 },
+    { header: "Agrupación", key: "agrup", width: 12 },
+    { header: "Código", key: "codigo", width: 12 },
+    { header: "Nivel", key: "nivel", width: 10 },
+    { header: "Descripción", key: "desc", width: 30 },
+    { header: "Puntos activos", key: "total", width: 10 },
+    ...listaTipos.map((t, i) => ({ header: t, key: `t${i}`, width: Math.min(16, Math.max(9, t.length + 2)) })),
+  ];
+  cabecera(ws, ws.columns.length);
+
+  let anterior = null, alterno = false;
+  for (const a of areas) {
+    const conteo = porArea.get(a.id) || {};
+    const fila = { planta: sitioDe.get(a.sitio_id)?.nombre || "", area: a.nombre || "",
+      agrup: AGRUPACION_TXT[a.agrupacion] || "Área", codigo: a.codigo || "", nivel: a.nivel || "",
+      desc: a.descripcion || "", total: Object.values(conteo).reduce((s, n) => s + n, 0) };
+    listaTipos.forEach((t, i) => { fila[`t${i}`] = conteo[t] || null; });
+    if (a.sitio_id !== anterior) { alterno = !alterno; anterior = a.sitio_id; }
+    const r = ws.addRow(fila);
+    if (alterno) r.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRIS } };
+    r.getCell("total").font = { bold: true };
+  }
+
+  // Resumen por planta
+  const rs = wb.addWorksheet("Resumen por planta");
+  rs.columns = [
+    { header: "Planta / Hotel", key: "planta", width: 32 },
+    { header: "Cliente", key: "cliente", width: 32 },
+    { header: "Áreas", key: "areas", width: 9 },
+    { header: "Puntos activos", key: "puntos", width: 10 },
+    ...listaTipos.map((t, i) => ({ header: t, key: `t${i}`, width: Math.min(16, Math.max(9, t.length + 2)) })),
+  ];
+  cabecera(rs, rs.columns.length);
+  rs.views = [{ state: "frozen", ySplit: 1, xSplit: 1 }];
+  const tot = { areas: 0, puntos: 0 };
+  for (const s of sitios) {
+    const delSitio = areas.filter((a) => a.sitio_id === s.id);
+    const ps = puntos.filter((p) => p.sitio_id === s.id);
+    const fila = { planta: s.nombre, cliente: s.asa_clientes?.razon_social || s.asa_clientes?.nombre_contacto || "",
+      areas: delSitio.length, puntos: ps.length };
+    listaTipos.forEach((t, i) => {
+      const n = ps.filter((p) => (p.tipo_nombre || "Sin tipo") === t).length;
+      fila[`t${i}`] = n || null;
+      tot[`t${i}`] = (tot[`t${i}`] || 0) + n;
+    });
+    tot.areas += fila.areas; tot.puntos += fila.puntos;
+    rs.addRow(fila);
+  }
+  const ft = rs.addRow({ planta: "TOTAL", ...tot });
+  ft.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  ft.fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL } };
+
+  logAccion(req, { accion: "exportar", modulo: "areas", descripcion: `Excel de ${areas.length} áreas de ${sitios.length} plantas` });
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="areas-todas-las-plantas.xlsx"`);
+  res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
+  await wb.xlsx.write(res);
+  res.end();
+});
+
 // GET /puntos/:id
 router.get("/:id", async (req, res) => {
   const { data, error } = await supabase

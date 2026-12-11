@@ -1559,6 +1559,7 @@ async function viewPlantas(content) {
           <span class="text-muted" id="plantas-conteo"></span>
           <button class="btn" id="btn-puntos-gps" title="Crea puntos de control desde el Excel de coordenadas GPS del teléfono">📍 Puntos desde GPS</button>
           <button class="btn" id="btn-exportar-todos" title="Descarga en Excel los puntos de control de todas las plantas">⬇ Excel de todos los puntos</button>
+          <button class="btn" id="btn-exportar-areas" title="Descarga en Excel todas las áreas de todas las plantas">⬇ Excel de todas las áreas</button>
           <button class="btn btn-primary" id="btn-nueva-planta">+ Nueva planta</button>
         </div>
       </div>
@@ -1618,6 +1619,7 @@ async function viewPlantas(content) {
   $("#btn-plantas-eliminadas")?.addEventListener("click", () => modalPlantasEliminadas(() => navigate("plantas")));
 
   $("#btn-exportar-todos").addEventListener("click", (e) => exportarPuntosExcel({}, e.currentTarget));
+  $("#btn-exportar-areas").addEventListener("click", (e) => exportarPuntosExcel({}, e.currentTarget, "/puntos/exportar-areas", "Excel de áreas descargado"));
   $("#btn-puntos-gps")?.addEventListener("click", () => modalPuntosGps(() => navigate("plantas")));
   $("#btn-nueva-planta").addEventListener("click", async () => {
     const clientes = await get("/clientes");
@@ -2204,13 +2206,13 @@ async function bajarHistorialExcel(sitioId, nombrePlanta, desde, hasta) {
 // Descarga el Excel de puntos de control. Sin sitio_id trae todas las plantas
 // que el usuario puede ver. El archivo tiene las mismas columnas que acepta
 // "Importar Excel", así que sirve de respaldo y se puede volver a subir.
-async function exportarPuntosExcel(filtros = {}, boton = null) {
+async function exportarPuntosExcel(filtros = {}, boton = null, ruta = "/puntos/exportar", aviso = "Excel de puntos descargado") {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(filtros)) if (v) qs.set(k, v);
   const textoOriginal = boton?.textContent;
   if (boton) { boton.disabled = true; boton.textContent = "Generando…"; }
   try {
-    const res = await fetch(`${CONFIG.API_BASE}/puntos/exportar?${qs}`, {
+    const res = await fetch(`${CONFIG.API_BASE}${ruta}?${qs}`, {
       headers: { Authorization: `Bearer ${TOKEN}` },
       cache: "no-store",
     });
@@ -2230,7 +2232,7 @@ async function exportarPuntosExcel(filtros = {}, boton = null) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast("Excel de puntos descargado");
+    toast(aviso);
   } catch (e) {
     toast(`No se pudo exportar: ${e.message}`, true);
   } finally {
