@@ -726,6 +726,62 @@ router.get("/recuento", async (req, res) => {
   }
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /puntos/recuento-plantas?desde=&hasta=
+//
+// El mismo recuento, de todas las plantas a la vez (panel de la oficina): por
+// planta y por tipo de punto, puntos, realizados, servicios, no se pudo y sin
+// servicio. Solo oficina; respeta las plantas que el usuario puede ver.
+// ─────────────────────────────────────────────────────────────────────────────
+router.get("/recuento-plantas", requireRol("operaciones", "comercial"), async (req, res) => {
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" });
+  const desde = /^\d{4}-\d{2}-\d{2}$/.test(req.query.desde || "") ? req.query.desde : `${hoy.slice(0, 8)}01`;
+  const hasta = /^\d{4}-\d{2}-\d{2}$/.test(req.query.hasta || "") ? req.query.hasta : hoy;
+  try {
+    const { data: sitios, error: eS } = await filtrarPorSitio(supabase.from("asa_sitios").select("id, nombre").eq("activo", true), req, "id").order("nombre");
+    if (eS) throw eS;
+    const ids = (sitios || []).map((x) => x.id);
+    if (!ids.length) return res.json({ desde, hasta, plantas: [] });
+    const puntos = await traerTodo(() => supabase.from("asa_puntos_control")
+      .select("id, sitio_id, tipo_punto_id, asa_tipos_punto(id, codigo, nombre, icono)")
+      .eq("activo", true).in("sitio_id", ids).order("id"));
+    const insp = await traerTodo(() => supabase.from("asa_inspecciones")
+      .select("id, punto_id, fecha, motivo_no_realizado")
+      .in("sitio_id", ids).gte("fecha_local", desde).lte("fecha_local", hasta).order("id"));
+    const puntoInfo = new Map(puntos.map((p) => [p.id, p]));
+    const plantas = new Map((sitios || []).map((x) => [x.id, { sitio_id: x.id, nombre: x.nombre, tipos: new Map() }]));
+    const fila = (pl, p) => {
+      const k = String(p.tipo_punto_id || "sin_tipo");
+      const t = p.asa_tipos_punto || {};
+      if (!pl.tipos.has(k)) pl.tipos.set(k, { tipo_id: k, codigo: t.codigo || null, nombre: t.nombre || "Sin tipo", icono: t.icono || null,
+        puntos: 0, realizados: new Set(), servicios: 0, no_realizados: 0, ultimo: null });
+      return pl.tipos.get(k);
+    };
+    for (const p of puntos) { const pl = plantas.get(p.sitio_id); if (pl) fila(pl, p).puntos++; }
+    for (const x of insp) {
+      const p = puntoInfo.get(x.punto_id);
+      if (!p) continue;                         // punto dado de baja
+      const t = fila(plantas.get(p.sitio_id), p);
+      if (x.motivo_no_realizado) { t.no_realizados++; continue; }
+      t.servicios++;
+      t.realizados.add(x.punto_id);
+      if (!t.ultimo || x.fecha > t.ultimo) t.ultimo = x.fecha;
+    }
+    const salida = [...plantas.values()].map((pl) => {
+      const tipos = [...pl.tipos.values()].map((t) => ({ ...t, realizados: t.realizados.size, sin_servicio: t.puntos - t.realizados.size,
+        cumplimiento: t.puntos ? Math.round((t.realizados.size / t.puntos) * 100) : 0 }));
+      const suma = (k) => tipos.reduce((n, f) => n + f[k], 0);
+      const total = { puntos: suma("puntos"), realizados: suma("realizados"), servicios: suma("servicios"), no_realizados: suma("no_realizados"), sin_servicio: suma("sin_servicio"),
+        ultimo: tipos.map((t) => t.ultimo).filter(Boolean).sort().pop() || null };
+      total.cumplimiento = total.puntos ? Math.round((total.realizados / total.puntos) * 100) : 0;
+      return { sitio_id: pl.sitio_id, nombre: pl.nombre, tipos, total };
+    });
+    res.json({ desde, hasta, plantas: salida });
+  } catch (e) {
+    res.status(500).json({ error: true, mensaje: mensajeAmable(e) });
+  }
+});
+
 router.get("/equipos", async (req, res) => {
   const { sitio_id, tipo_id } = req.query;
   if (!sitio_id) return res.status(400).json({ error: true, mensaje: "sitio_id es requerido" });

@@ -276,6 +276,8 @@ if (typeof MODULOS_EXTRA_11 !== "undefined") MODULES.push(...MODULOS_EXTRA_11);
 // rastreo.js aporta Técnicos en vivo (ubicación y recorrido del día).
 if (typeof MODULOS_EXTRA_12 !== "undefined") MODULES.push(...MODULOS_EXTRA_12);
 if (typeof MODULOS_EXTRA_13 !== "undefined") MODULES.push(...MODULOS_EXTRA_13);
+// recuento.js aporta Recuento (inspecciones de todas las plantas por tipo de punto).
+if (typeof MODULOS_EXTRA_14 !== "undefined") MODULES.push(...MODULOS_EXTRA_14);
 
 // Congelados a propósito (ver comentario arriba). Se deja la lista escrita
 // para que se vea qué existe y no se reimplemente por error:
