@@ -13,7 +13,12 @@
 // Se carga antes de app.js; usa sus utilidades (GET, esc, fecha, PLANTA…) en
 // tiempo de ejecución, y fechaRDp / horaRDp / masDiasP de extras.js.
 
-let AREA_P = { area: "", desde: null, hasta: null, equipo: "" };
+let AREA_P = { area: "", desde: null, hasta: null, equipo: "", tipoRec: "", tipoRecNombre: "" };
+let TIPOS_EQ_P = [];   // tipos del filtro "Tratamientos"
+// El tipo de punto elegido (por "Tratamientos" o tocando una fila del recuento)
+const tipoElegidoP = () => AREA_P.equipo
+  ? (TIPOS_EQ_P.find((t) => t.id === AREA_P.equipo)?.nombre || "")
+  : AREA_P.tipoRec ? AREA_P.tipoRecNombre : "";
 
 // Tipos de punto o servicios del cronograma que son una fumigación / aplicación
 const ES_FUMIGACION = /fumig|aplicaci|asperj|aspers|nebuliz|termonebul|tratamiento|desinsect|roci/;
@@ -42,6 +47,7 @@ async function vistaHistorial(cuerpo) {
   const tiposEquipo = ordenarEquipos(eq?.tipos?.length ? eq.tipos : await tiposEquipoRespaldo());
   if (AREA_P.area && !areas.some((a) => a.id === AREA_P.area)) AREA_P.area = "";
   if (AREA_P.equipo && !tiposEquipo.some((e) => e.id === AREA_P.equipo)) AREA_P.equipo = "";
+  TIPOS_EQ_P = tiposEquipo;
 
   cuerpo.innerHTML = `
     <div class="tarjeta">
@@ -82,7 +88,9 @@ async function vistaHistorial(cuerpo) {
 
   const recargar = () => {
     AREA_P.area = $("#ar-area").value;
-    AREA_P.equipo = $("#ar-equipo")?.value || "";
+    const eq = $("#ar-equipo")?.value || "";
+    if (eq !== AREA_P.equipo) { AREA_P.tipoRec = ""; AREA_P.tipoRecNombre = ""; }
+    AREA_P.equipo = eq;
     AREA_P.desde = $("#ar-desde").value || AREA_P.desde;
     AREA_P.hasta = $("#ar-hasta").value || AREA_P.hasta;
     if (AREA_P.hasta < AREA_P.desde) [AREA_P.desde, AREA_P.hasta] = [AREA_P.hasta, AREA_P.desde];
@@ -121,15 +129,17 @@ async function cargarArea(areas) {
   const hoy = hoyLocal();
   const q = (extra) => new URLSearchParams({ sitio_id: PLANTA.id, ...(area ? { area_id: area.id } : {}), ...extra });
 
-  let recientes, servicios, crono, hallazgos;
+  let recientes, servicios, crono, hallazgos, recuento;
   try {
-    [recientes, servicios, crono, hallazgos] = await Promise.all([
+    [recientes, servicios, crono, hallazgos, recuento] = await Promise.all([
       // Lo último de cada área (o de esta), sin límite de fechas: el auditor pide
       // "la última", aunque haya sido antes del rango elegido.
       GET(`/inspecciones?${q({ limite: area ? 300 : 1000 })}`),
       GET(`/inspecciones?${q({ desde: AREA_P.desde, hasta: AREA_P.hasta, limite: 1000 })}`),
       GET(`/cronograma?sitio_id=${PLANTA.id}&desde=${hoy}&hasta=${masDiasP(hoy, 180)}`).catch(() => ({ filas: [] })),
       GET(`/hallazgos?sitio_id=${PLANTA.id}`).catch(() => []),
+      // Recuento por tipo de punto (servidor 2.8.6 o mayor; si no, no se muestra)
+      GET(`/puntos/recuento?${q({ desde: AREA_P.desde, hasta: AREA_P.hasta })}`).catch(() => null),
     ]);
   } catch (e) {
     caja.innerHTML = `<div class="error">${esc(e.message)}</div>`;
@@ -138,9 +148,16 @@ async function cargarArea(areas) {
   const hechas = (l) => (Array.isArray(l) ? l : l.inspecciones || []).filter((i) => !i.motivo_no_realizado);
   recientes = hechas(recientes);
   servicios = Array.isArray(servicios) ? servicios : servicios.inspecciones || [];
+  // Con un tipo elegido (Aperturas, Habitaciones…) todo lo de abajo es solo de ese tipo
+  const tipoSel = tipoElegidoP();
+  const delTipo = (i) => !tipoSel || (i.asa_puntos_control?.asa_tipos_punto?.nombre || "") === tipoSel;
+  servicios = servicios.filter(delTipo);
+  recientes = recientes.filter(delTipo);
   const proximos = (crono.filas || []).filter((f) => f.estado === "pendiente" || f.estado === "reprogramado");
 
-  DATOS_AREA_P = { area, servicios, proximos, recientes, areas, hallazgos: Array.isArray(hallazgos) ? hallazgos : hallazgos?.hallazgos || [] };
+  DATOS_AREA_P = { area, servicios, proximos, recientes, areas, recuento, tipoSel, hallazgos: Array.isArray(hallazgos) ? hallazgos : hallazgos?.hallazgos || [] };
+  const bImp = $("#ar-imprimir");
+  if (bImp) bImp.textContent = tipoSel ? `🖨 Imprimir ${tipoSel}` : "🖨 Imprimir";
 
   caja.innerHTML = area
     ? await htmlUnaArea(area, recientes, proximos)
@@ -151,7 +168,22 @@ async function cargarArea(areas) {
     caja.insertAdjacentHTML("afterbegin", `<div id="ar-equipos"><div class="tarjeta"><div class="cargando">Cargando tratamientos…</div></div></div>`);
     pintarEquiposEstrategia($("#ar-equipos", caja), area);
   }
+  caja.insertAdjacentHTML("afterbegin", htmlRecuentoP(recuento, tipoSel));
   caja.insertAdjacentHTML("beforeend", `<div id="pl-estadisticas"></div>` + htmlServiciosRango(servicios));
+  // Tocar un tipo del recuento: todo se filtra a ese tipo
+  $$("[data-rec-tipo]", caja).forEach((tr) => tr.addEventListener("click", () => {
+    const id = tr.dataset.recTipo, nombre = tr.dataset.recNombre;
+    if (TIPOS_EQ_P.some((t) => t.id === id)) { AREA_P.equipo = id; AREA_P.tipoRec = ""; AREA_P.tipoRecNombre = ""; }
+    else { AREA_P.equipo = ""; AREA_P.tipoRec = id; AREA_P.tipoRecNombre = nombre; }
+    if ($("#ar-equipo")) $("#ar-equipo").value = AREA_P.equipo;
+    cargarArea(areas);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }));
+  $("#rec-todos", caja)?.addEventListener("click", () => {
+    AREA_P.equipo = ""; AREA_P.tipoRec = ""; AREA_P.tipoRecNombre = "";
+    if ($("#ar-equipo")) $("#ar-equipo").value = "";
+    cargarArea(areas);
+  });
 
   engancharServicios(caja);
   $("#ar-hall-cab", caja)?.addEventListener("click", () => {
@@ -208,6 +240,7 @@ async function pintarEquiposEstrategia(caja, area) {
     return;
   }
   const equipos = (d.puntos || []).filter((p) => !area || p.area_id === area.id);
+  if (DATOS_AREA_P) DATOS_AREA_P.equipos = equipos;
   const fCorta = (f) => (f ? fecha(String(f).slice(0, 10)) : "");
   const servicios = equipos.flatMap((p) => p.servicios.map((x) => ({ ...x, equipo: p })))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
@@ -281,6 +314,42 @@ async function pintarEquiposEstrategia(caja, area) {
     EQ_ABIERTO = abrir ? item.dataset.eq : null;
   }));
   engancharServicios(caja);   // solo los servicios tienen data-insp: abren su ficha
+}
+
+// ── Recuento del período por tipo de punto ──────────────────────────────
+// Como la tabla del recuento de ASA: puntos del hotel, realizados, servicios,
+// no se pudo, sin servicio y % de cumplimiento, con el total abajo. Con un
+// tipo elegido, solo esa fila.
+const iconoTipoP = (n) => {
+  const t = String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /habitaci/.test(t) ? "🛏" : /registro/.test(t) ? "🕳" : /apertura/.test(t) ? "🚪" : /profund/.test(t) ? "🌙"
+    : /cebader|roedor/.test(t) ? "🐀" : /lampara|mosca/.test(t) ? "💡" : /dispens|aerosol/.test(t) ? "🧴" : /office|carrito/.test(t) ? "🛒" : "📍";
+};
+const claseCumpP = (p) => (p >= 80 ? "ok" : p >= 50 ? "med" : "mal");
+function filasRecuentoP(rec, tipoSel, impresion) {
+  const filas = (rec?.tipos || []).filter((t) => !tipoSel || t.nombre === tipoSel);
+  const fila = (t, total) => `
+    <tr${total ? ' class="tot"' : impresion ? "" : ` class="clicable" data-rec-tipo="${esc(t.tipo_id)}" data-rec-nombre="${esc(t.nombre)}" title="Ver solo ${esc(t.nombre)}"`}>
+      <td>${total ? "Total" : `${t.icono || iconoTipoP(t.nombre)} ${esc(t.nombre)}`}</td>
+      <td>${t.puntos.toLocaleString("es-DO")}</td><td>${t.realizados.toLocaleString("es-DO")}</td><td>${t.servicios.toLocaleString("es-DO")}</td>
+      <td>${t.no_realizados}</td><td class="${t.sin_servicio && t.realizados === 0 ? "cero" : ""}">${t.sin_servicio.toLocaleString("es-DO")}</td>
+      <td><span class="rec-pct ${claseCumpP(t.cumplimiento)}">${t.cumplimiento}%</span>${total || impresion ? "" : `<div class="rec-barra"><span style="width:${t.cumplimiento}%"></span></div>`}</td>
+      <td>${total ? "" : t.ultimo ? esc(fecha(t.ultimo)) : "—"}</td>
+    </tr>`;
+  return `<table class="rec-t">
+    <thead><tr><th>Tipo de punto</th><th>Puntos</th><th>Realizados</th><th>Servicios</th><th>No se pudo</th><th>Sin servicio</th><th>Cumplimiento</th><th>Último</th></tr></thead>
+    <tbody>${filas.map((t) => fila(t)).join("")}${!tipoSel && filas.length > 1 ? fila(rec.total, true) : ""}</tbody></table>`;
+}
+function htmlRecuentoP(rec, tipoSel) {
+  if (!rec?.tipos?.length) return "";
+  return `
+    <div class="tarjeta">
+      <div class="pl-cab"><h2>📊 Recuento del ${esc(fecha(AREA_P.desde))} al ${esc(fecha(AREA_P.hasta))}${DATOS_AREA_P?.area ? ` · ${esc(DATOS_AREA_P.area.nombre)}` : ""}</h2>
+        ${tipoSel ? `<button type="button" class="btn" id="rec-todos">Ver todos los tipos</button>` : ""}</div>
+      <p class="pl-nota">${tipoSel ? `Mostrando solo <strong>${esc(tipoSel)}</strong>: el recuento, sus puntos y sus servicios.`
+        : "Cuántos puntos de cada tipo tiene el hotel, cuántos se trabajaron en el período y cuántos faltan. Toca un tipo para ver solo lo suyo."}</p>
+      <div class="pl-tabla-scroll">${filasRecuentoP(rec, tipoSel, false)}</div>
+    </div>`;
 }
 
 // ── Hallazgos por corregir ───────────────────────────────────────────────
@@ -508,7 +577,7 @@ function imprimirAreaP() {
   const d = DATOS_AREA_P;
   if (!d) return;
   const areaSel = d.area;
-  const titulo = `Historial · ${areaSel ? areaSel.nombre : "Todas las áreas"} · del ${fecha(AREA_P.desde)} al ${fecha(AREA_P.hasta)}`;
+  const titulo = `${d.tipoSel || "Historial"} · ${areaSel ? areaSel.nombre : "Todas las áreas"} · del ${fecha(AREA_P.desde)} al ${fecha(AREA_P.hasta)}`;
   imprimirEnPaginaP(titulo, htmlImpresionHistorial(d));
 }
 
@@ -550,41 +619,7 @@ function htmlImpresionHistorial(d) {
       <div class="${noHechos ? "mal" : ""}"><b>${noHechos}</b><span>no realizados</span></div>
     </div>`;
 
-  // 2. Hallazgos por corregir
-  const hall = (d.hallazgos || []).filter((h) => (h.estado === "abierto" || h.estado === "en_proceso") && (!d.area || h.area_id === d.area.id));
-  const hallHtml = hall.length ? `
-    <h2 class="imp-h2">⚠️ Hallazgos por corregir (${hall.length})</h2>
-    <table class="imp-t">
-      <thead><tr><th>Fecha</th><th>Área</th><th>Hallazgo</th><th>Severidad</th><th>Lo corrige</th><th>Fecha límite</th></tr></thead>
-      <tbody>${hall.map((h) => `<tr><td class="nw">${esc(fecha(h.fecha_reporte || h.created_at))}</td><td>${esc(h.asa_areas?.nombre || "")}</td>
-        <td>${esc(h.titulo || "Hallazgo")}${h.descripcion && h.descripcion !== h.titulo ? `<div class="imp-sub">${esc(h.descripcion)}</div>` : ""}</td>
-        <td>${esc((SEVERIDAD_P[h.severidad] || [h.severidad || "Media"])[0])}</td><td>${h.responsable === "asa" ? "ASA" : "El hotel"}</td>
-        <td class="nw">${h.fecha_limite ? esc(fecha(h.fecha_limite)) : "—"}</td></tr>`).join("")}</tbody>
-    </table>` : "";
-
-  // 3. Áreas
-  const ultimoDe = new Map(), fumigDe = new Map();
-  for (const i of d.recientes || []) {
-    if (!ultimoDe.has(i.area_id)) ultimoDe.set(i.area_id, i);
-    if (!fumigDe.has(i.area_id) && esFumigacionInsp(i)) fumigDe.set(i.area_id, i);
-  }
-  const diaTxt = (i) => (i ? fecha(diaDe(i)) : "—");
-  const filasAreas = [...areasTodas].sort((a, b) => natural(a.nombre, b.nombre)).map((a) => {
-    const n = (porArea.get(a.id)?.lista || []).filter((i) => !i.motivo_no_realizado).length;
-    const prox = (d.proximos || []).find((f) => cronoDelArea(f, a));
-    return `<tr class="${n ? "" : "sin"}"><td><b>${esc(a.nombre)}</b></td><td class="c">${n || "—"}</td>
-      <td class="nw">${esc(diaTxt(ultimoDe.get(a.id)))}</td><td class="nw">${esc(diaTxt(fumigDe.get(a.id)))}</td>
-      <td>${prox ? esc(fechaHoraCrono(prox)) : "—"}</td></tr>`;
-  }).join("");
-  const areasHtml = `
-    <h2 class="imp-h2">🗂 Áreas${d.area ? "" : ` del hotel (${areasTodas.length})`}</h2>
-    <table class="imp-t imp-areas">
-      <thead><tr><th>Área</th><th class="c">Servicios en el período</th><th>Último servicio</th><th>Última aplicación</th><th>Próximo programado</th></tr></thead>
-      <tbody>${filasAreas}</tbody>
-    </table>
-    <p class="imp-nota">En rojo: áreas sin ningún servicio registrado del ${esc(fecha(AREA_P.desde))} al ${esc(fecha(AREA_P.hasta))}.</p>`;
-
-  // 4. Plagas
+  // 2. Plagas (los hallazgos por corregir y la tabla de áreas no van en papel)
   const pl = PL_DATOS_H;
   let plagasHtml = "";
   if (pl?.plagas?.length) {
@@ -645,17 +680,45 @@ function htmlImpresionHistorial(d) {
     ${servicios.length ? bloques : `<p class="imp-nota">No hay servicios registrados en ese período.</p>`}
     ${servicios.length >= 1000 ? `<p class="imp-nota">Se muestran los 1000 registros más recientes: acorta el rango de fechas para ver el resto.</p>` : ""}`;
 
-  // Tratamientos (lámparas, dispensadores…), si se eligió uno: tal como en pantalla
-  const eq = document.querySelector("#ar-equipos");
-  let eqHtml = "";
-  if (eq && AREA_P.equipo) {
-    const c = eq.cloneNode(true);
-    c.querySelectorAll("button").forEach((b) => b.remove());
-    c.querySelectorAll("[hidden]").forEach((x) => x.removeAttribute("hidden"));
-    eqHtml = `<div class="imp-salto">${c.innerHTML}</div>`;
+  // Recuento por tipo (o solo el tipo elegido)
+  const recHtml = d.recuento?.tipos?.length ? `
+    <h2 class="imp-h2">📊 Recuento ${d.tipoSel ? `de ${esc(d.tipoSel.toLowerCase())}` : "por tipo de punto"}</h2>
+    ${filasRecuentoP(d.recuento, d.tipoSel, true)}` : "";
+  // Con un tipo elegido: cada punto de ese tipo, con sus servicios y su último servicio
+  let puntosHtml = "";
+  if (d.tipoSel) {
+    const natural = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true });
+    let filas;
+    if (AREA_P.equipo && d.equipos) {
+      filas = d.equipos.map((p) => {
+        const hechos = p.servicios.filter((x) => !x.no_realizado);
+        const ult = hechos[0];
+        const nivel = ult?.nivel_actividad && ult.nivel_actividad !== "ninguna";
+        return { codigo: p.codigo, area: p.area, n: hechos.length, ult: ult?.fecha,
+          estado: !ult ? ["Sin servicio", "nopudo"] : nivel ? [NIVEL_TEXTO[ult.nivel_actividad] || "Con actividad", "alerta"] : ["Al día", "ok"] };
+      });
+    } else {
+      const m = new Map();
+      for (const i of d.servicios) {
+        const p = i.asa_puntos_control || {};
+        const k = p.codigo_visible || tituloPunto(i);
+        if (!m.has(k)) m.set(k, { codigo: p.numero_habitacion ? `Hab. ${p.numero_habitacion}` : k, area: i.asa_areas?.nombre || "", n: 0, ult: null, estado: ["Al día", "ok"] });
+        const f = m.get(k);
+        if (!i.motivo_no_realizado) { f.n++; if (!f.ult || i.fecha > f.ult) f.ult = i.fecha; }
+      }
+      filas = [...m.values()].map((f) => (f.n ? f : { ...f, estado: ["No se pudo", "alerta"] }));
+    }
+    filas.sort((a, b) => natural(a.area, b.area) || natural(a.codigo, b.codigo));
+    puntosHtml = filas.length ? `
+      <h2 class="imp-h2">📍 ${esc(d.tipoSel)}: cada punto</h2>
+      <table class="imp-t">
+        <thead><tr><th>Punto</th><th>Área</th><th class="c">Servicios</th><th>Último servicio</th><th>Estado</th></tr></thead>
+        <tbody>${filas.map((f) => `<tr><td><b>${esc(f.codigo)}</b></td><td>${esc(f.area)}</td><td class="c">${f.n}</td>
+          <td class="nw">${f.ult ? `${esc(fecha(String(f.ult)))} · ${esc(horaCorta(f.ult))}` : "—"}</td>
+          <td><span class="imp-m ${f.estado[1]}">${esc(f.estado[0])}</span></td></tr>`).join("")}</tbody>
+      </table>` : "";
   }
-
-  return `<div class="imp-hist">${resumen}${hallHtml}${areasHtml}${plagasHtml}${eqHtml}${serviciosHtml}</div>`;
+  return `<div class="imp-hist">${resumen}${recHtml}${puntosHtml}${plagasHtml}${serviciosHtml}</div>`;
 }
 
 // La última fumigación / el último servicio con todo lo que hizo el técnico.

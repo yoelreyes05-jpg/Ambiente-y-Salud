@@ -718,3 +718,21 @@ details.ar-plegable[open]>summary{margin-bottom:10px}
 .imp-hab-firmas span{display:block;border-bottom:1px solid #334155;height:26px}
 .imp-hab-firmas small{display:block;font-weight:400;color:#64748b;font-size:9.5px;margin-top:2px}
 
+/* ── Historial: recuento por tipo de punto ───────────────────────────────*/
+.rec-t{width:100%;border-collapse:collapse;font-size:13px}
+.rec-t th{background:#24407C;color:#fff;padding:6px 8px;text-align:center;font-weight:700;white-space:nowrap}
+.rec-t th:first-child{text-align:left}
+.rec-t td{border-bottom:1px solid #e6eaf1;padding:6px 8px;text-align:center}
+.rec-t td:first-child{text-align:left;font-weight:700;white-space:nowrap}
+.rec-t td.cero{background:#fdecea;color:#c62828;font-weight:800}
+.rec-t tr.tot td{background:#f5f7fb;font-weight:800}
+.rec-t tr.clicable{cursor:pointer}.rec-t tr.clicable:hover td{background:#eaf0f8}
+.rec-pct{font-weight:800}.rec-pct.mal{color:#c62828}.rec-pct.med{color:#b45309}.rec-pct.ok{color:#2e7d32}
+.rec-barra{height:7px;border-radius:99px;background:#eef1f6;overflow:hidden;min-width:70px;margin-top:3px}
+.rec-barra span{display:block;height:100%;background:#4A7D4D}
+@media print{
+  #area-impresion .rec-t{font-size:10.5px}
+  #area-impresion .rec-t th,#area-impresion .rec-t td{padding:3px 6px}
+  #area-impresion .rec-t tr{break-inside:avoid}
+}
+

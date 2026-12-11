@@ -659,6 +659,73 @@ function cambioDe(insp, respuestas) {
   return hechos.length ? hechos : null;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /puntos/recuento?sitio_id=&desde=&hasta=&area_id=
+//
+// El recuento del Historial del portal: por cada tipo de punto (habitaciones,
+// registros, aperturas, profundas, cebaderos…) cuántos puntos tiene el hotel,
+// cuántos se trabajaron en el período, cuántos servicios se hicieron, cuántos
+// no se pudieron y cuántos quedaron sin servicio. Todo paginado, para que los
+// números salgan exactos aunque haya miles de inspecciones.
+// ─────────────────────────────────────────────────────────────────────────────
+const ORDEN_RECUENTO = [/habitaci/, /registro/, /apertura/, /profund/, /cebader|roedor/, /lampara|mosca/, /dispensador|aerosol/, /office|carrito/];
+router.get("/recuento", async (req, res) => {
+  const { sitio_id, area_id } = req.query;
+  if (!sitio_id) return res.status(400).json({ error: true, mensaje: "sitio_id es requerido" });
+  if (!exigirSitioPermitido(req, res, sitio_id)) return;
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" });
+  const desde = /^\d{4}-\d{2}-\d{2}$/.test(req.query.desde || "") ? req.query.desde : hoy;
+  const hasta = /^\d{4}-\d{2}-\d{2}$/.test(req.query.hasta || "") ? req.query.hasta : hoy;
+  try {
+    let puntos = await traerTodo(() => {
+      let q = supabase.from("asa_puntos_control")
+        .select("id, tipo_punto_id, area_id, asa_tipos_punto(id, codigo, nombre, icono)")
+        .eq("sitio_id", sitio_id).eq("activo", true);
+      if (area_id) q = q.eq("area_id", area_id);
+      return q.order("id");
+    });
+    if (ROLES_EXTERNOS.includes(req.usuario?.rol)) {
+      const permitidos = new Set(await tiposVisiblesPortal(sitio_id));
+      puntos = puntos.filter((p) => permitidos.has(p.asa_tipos_punto?.codigo || "otro"));
+    }
+    const tipoDe = new Map(puntos.map((p) => [p.id, String(p.tipo_punto_id || "sin_tipo")]));
+    const insp = await traerTodo(() => {
+      let q = supabase.from("asa_inspecciones")
+        .select("id, punto_id, fecha, motivo_no_realizado")
+        .eq("sitio_id", sitio_id).gte("fecha_local", desde).lte("fecha_local", hasta);
+      if (area_id) q = q.eq("area_id", area_id);
+      return q.order("id");
+    });
+    const tipos = new Map();
+    for (const p of puntos) {
+      const k = String(p.tipo_punto_id || "sin_tipo");
+      const t = p.asa_tipos_punto || {};
+      if (!tipos.has(k)) tipos.set(k, { tipo_id: k, codigo: t.codigo || null, nombre: t.nombre || "Sin tipo", icono: t.icono || null,
+        puntos: 0, realizados: new Set(), servicios: 0, no_realizados: 0, ultimo: null });
+      tipos.get(k).puntos++;
+    }
+    for (const x of insp) {
+      const k = tipoDe.get(x.punto_id);
+      if (!k) continue;                      // punto dado de baja o de un tipo que el hotel no ve
+      const t = tipos.get(k);
+      if (x.motivo_no_realizado) { t.no_realizados++; continue; }
+      t.servicios++;
+      t.realizados.add(x.punto_id);
+      if (!t.ultimo || x.fecha > t.ultimo) t.ultimo = x.fecha;
+    }
+    const orden = (t) => { const n = normE(`${t.nombre} ${t.codigo}`); const i = ORDEN_RECUENTO.findIndex((r) => r.test(n)); return i < 0 ? 99 : i; };
+    const filas = [...tipos.values()].map((t) => ({ ...t, realizados: t.realizados.size, sin_servicio: t.puntos - t.realizados.size,
+      cumplimiento: t.puntos ? Math.round((t.realizados.size / t.puntos) * 100) : 0 }))
+      .sort((a, b) => orden(a) - orden(b) || a.nombre.localeCompare(b.nombre, "es"));
+    const suma = (k) => filas.reduce((n, f) => n + f[k], 0);
+    const total = { puntos: suma("puntos"), realizados: suma("realizados"), servicios: suma("servicios"), no_realizados: suma("no_realizados"), sin_servicio: suma("sin_servicio") };
+    total.cumplimiento = total.puntos ? Math.round((total.realizados / total.puntos) * 100) : 0;
+    res.json({ desde, hasta, tipos: filas, total });
+  } catch (e) {
+    res.status(500).json({ error: true, mensaje: mensajeAmable(e) });
+  }
+});
+
 router.get("/equipos", async (req, res) => {
   const { sitio_id, tipo_id } = req.query;
   if (!sitio_id) return res.status(400).json({ error: true, mensaje: "sitio_id es requerido" });
