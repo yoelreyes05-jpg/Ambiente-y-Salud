@@ -9,6 +9,13 @@ import { perfilDe, perfilesPortal, guardarPerfil, PESTANAS_PORTAL, PERFILES } fr
 
 const router = express.Router();
 
+// Correo de acceso: sin espacios, en minúscula y sin tildes ("bávaro" → "bavaro").
+// Los hoteles a veces escriben el correo con tilde; un correo real no la lleva,
+// así que se quita al crear la cuenta y también al entrar: entra igual
+// escribiéndolo con o sin tilde.
+export const normCorreo = (e) => String(e || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "").toLowerCase();
+const escLike = (t) => t.replace(/[%_\\]/g, "\\$&");
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Ficha de empleado de los técnicos
 //
@@ -191,7 +198,7 @@ function anotarFallo(clave) {
 // POST /usuarios/login
 router.post("/login", async (req, res) => {
   const { email, password } = req.body;
-  const kCorreo = `c:${String(email || "").trim().toLowerCase()}`;
+  const kCorreo = `c:${normCorreo(email)}`;
   const kIp = `i:${ipDe(req)}`;
   const espera = bloqueado(kCorreo, TOPE_CORREO) || bloqueado(kIp, TOPE_IP);
   if (espera) {
@@ -208,7 +215,7 @@ router.post("/login", async (req, res) => {
     return res.status(401).json({ error: true, mensaje: "Credenciales inválidas" });
   };
 
-  const { data: usuario, error } = await supabase.from("asa_usuarios").select("*").eq("email", email).eq("activo", true).maybeSingle();
+  const { data: usuario, error } = await supabase.from("asa_usuarios").select("*").ilike("email", escLike(normCorreo(email))).eq("activo", true).maybeSingle();
   if (error) return res.status(500).json({ error: true, mensaje: error.message });
   if (!usuario) return fallo(null);
 
@@ -317,7 +324,8 @@ router.get("/", requireAuth, requireRol("admin"), async (req, res) => {
 
 // POST /usuarios — solo admin: crear usuario de personal interno
 router.post("/", requireAuth, requireRol("admin"), async (req, res) => {
-  const { email, password, nombre_completo, rol, empleado_id } = req.body;
+  const { password, nombre_completo, rol, empleado_id } = req.body;
+  const email = normCorreo(req.body.email);
   const password_hash = await bcrypt.hash(password, 10);
   const { data, error } = await supabase.from("asa_usuarios").insert([{ email, password_hash, nombre_completo, rol, empleado_id }]).select().single();
   if (error) return res.status(500).json({ error: true, mensaje: error.message });
@@ -373,7 +381,8 @@ router.get("/portal", requireAuth, requireRol("admin", "comercial", "operaciones
 // POST /usuarios/portal — crear una cuenta de calidad y asignarle hoteles
 // Body: { email, password, nombre_completo, sitios: [sitio_id, ...] }
 router.post("/portal", requireAuth, requireRol("admin", "comercial"), async (req, res) => {
-  const { email, password, nombre_completo, sitios = [] } = req.body;
+  const { password, nombre_completo, sitios = [] } = req.body;
+  const email = normCorreo(req.body.email);
   if (!email || !password || !sitios.length) {
     return res.status(400).json({
       error: true,
@@ -458,7 +467,7 @@ router.post("/:id/password", requireAuth, requireRol("admin"), async (req, res) 
 router.patch("/portal/:id", requireAuth, requireRol("admin", "comercial"), async (req, res) => {
   const cambios = {};
   if (req.body.nombre_completo !== undefined) cambios.nombre_completo = String(req.body.nombre_completo).trim();
-  if (req.body.email !== undefined) cambios.email = String(req.body.email).trim().toLowerCase();
+  if (req.body.email !== undefined) cambios.email = normCorreo(req.body.email);
   if (req.body.activo !== undefined) cambios.activo = !!req.body.activo;
   if (!Object.keys(cambios).length) return res.status(400).json({ error: true, mensaje: "Nada que cambiar" });
   cambios.updated_at = new Date().toISOString();
@@ -596,7 +605,7 @@ router.delete("/portal/personas/:pid", requireAuth, PUEDE_PERSONAS, async (req, 
 router.patch("/:id", requireAuth, requireRol("admin"), async (req, res) => {
   const cambios = {};
   if (req.body.nombre_completo !== undefined) cambios.nombre_completo = String(req.body.nombre_completo).trim();
-  if (req.body.email !== undefined) cambios.email = String(req.body.email).trim().toLowerCase();
+  if (req.body.email !== undefined) cambios.email = normCorreo(req.body.email);
   if (req.body.empleado_id !== undefined) cambios.empleado_id = req.body.empleado_id || null;
   if (req.body.activo !== undefined) cambios.activo = !!req.body.activo;
   if (req.body.rol !== undefined) {

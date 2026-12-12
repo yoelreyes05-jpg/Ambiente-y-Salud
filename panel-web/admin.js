@@ -2525,7 +2525,7 @@ function modalAcceso(cuenta, plantas, onSaved) {
       campo("Nombre de la persona",
         `<input name="nombre_completo" required placeholder="Leticia Alvarez" value="${esc(cuenta?.nombre_completo || "")}" />`) +
       campo("Correo",
-        `<input name="email" type="email" required placeholder="calidad.comunes@iberostar.com" value="${esc(cuenta?.email || "")}" />`,
+        `<input name="email" type="text" inputmode="email" autocapitalize="off" spellcheck="false" required placeholder="calidad.comunes@iberostar.com" value="${esc(cuenta?.email || "")}" />`,
         esNueva ? "Con este correo entra al portal del hotel." : "Si lo cambias, la persona entra con el correo nuevo.") +
       (esNueva
         ? campo("Contrasena", `<input name="password" type="password" required minlength="8" />`,
@@ -2627,7 +2627,7 @@ function modalAcceso(cuenta, plantas, onSaved) {
       if (esNueva) {
         const creada = await post("/usuarios/portal", {
           nombre_completo: (fd.get("nombre_completo") || "").trim(),
-          email: (fd.get("email") || "").trim().toLowerCase(),
+          email: correoSinTildes(fd.get("email")),
           password: fd.get("password"),
           sitios,
         });
@@ -2637,7 +2637,7 @@ function modalAcceso(cuenta, plantas, onSaved) {
         // plantas viven en tablas separadas (asa_usuarios y asa_usuario_sitios).
         await patch(`/usuarios/portal/${cuenta.id}`, {
           nombre_completo: (fd.get("nombre_completo") || "").trim(),
-          email: (fd.get("email") || "").trim().toLowerCase(),
+          email: correoSinTildes(fd.get("email")),
         });
         await put(`/usuarios/portal/${cuenta.id}/sitios`, { sitios });
         await put(`/usuarios/portal/${cuenta.id}/perfil`, { perfil: tipo, pestanas });
@@ -2724,4 +2724,9 @@ function modalEstrategiaMasiva(sitioId, areas, tipos, estrategias, onSaved) {
       onSaved?.();
     },
   });
+}
+
+// Igual que en el servidor: "bávaro.x@hotel.com" → "bavaro.x@hotel.com"
+function correoSinTildes(e) {
+  return String(e || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "").toLowerCase();
 }

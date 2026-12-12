@@ -97,7 +97,7 @@ function pantallaLogin(mensaje) {
         <img src="assets/logo-asa.png" alt="${esc(CONFIG.EMPRESA)}" />
         <p class="sub">Portal del hotel</p>
         <label for="correo">Correo</label>
-        <input id="correo" type="email" autocomplete="username" required />
+        <input id="correo" type="text" inputmode="email" autocapitalize="off" spellcheck="false" autocomplete="username" required />
         <label for="clave">Contraseña</label>
         <input id="clave" type="password" autocomplete="current-password" required />
         <button class="btn-entrar" id="btn-entrar" type="submit">Entrar</button>
