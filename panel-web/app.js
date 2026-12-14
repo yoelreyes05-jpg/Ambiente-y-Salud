@@ -325,6 +325,7 @@ function renderShell() {
           <div class="quien">
             <span>${esc(USUARIO.nombre || "")}</span>
             <span class="rol-badge">${esc(USUARIO.rol || "")}</span>
+            <button class="btn-ayuda" id="btn-ayuda" title="Instructivo del sistema">❓ Ayuda</button>
             <button class="btn-logout" id="btn-logout">Cerrar sesión</button>
           </div>
         </div>
@@ -346,8 +347,19 @@ function renderShell() {
     nav.appendChild(grupo);
   });
   $("#btn-logout").addEventListener("click", () => logout());
+  $("#btn-ayuda").addEventListener("click", () => abrirAyuda());
   navigate("dashboard");
   if (typeof iniciarAvisoChatPanel === "function") iniciarAvisoChatPanel();
+}
+
+// Instructivo: se abre en otra pestaña, en la parte del módulo donde está la persona
+const AYUDA_SECCION = {
+  plantas: "plantas", cronograma: "cronograma", solicitudes: "solicitudes", recuento: "recuento",
+  accesos_hotel: "accesos-hotel", usuarios: "usuarios", configuracion: "usuarios",
+  tipos_punto: "areas-puntos", estrategias: "areas-puntos",
+};
+function abrirAyuda() {
+  window.open(`ayuda.html#${AYUDA_SECCION[ACTIVE_MODULE] || "sistema"}`, "_blank", "noopener");
 }
 
 function navigate(key) {

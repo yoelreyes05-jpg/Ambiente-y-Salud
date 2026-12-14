@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instructivo del sistema · Ambiente y Salud</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/favicon.png">
+<style>
+:root{--azul:#32539C;--azul-osc:#24407C;--azul-pastel:#EAF0F8;--verde:#609C63;--verde-osc:#4A7D4D;--verde-pastel:#EDF5EE;
+--tinta:#1e293b;--suave:#64748b;--borde:#e2e8f0;--fondo:#f6f8fb;--blanco:#fff}
+*{box-sizing:border-box}
+html{scroll-padding-top:80px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:var(--fondo);line-height:1.55;font-size:16px}
+.barra{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--blanco);border-bottom:3px solid var(--azul)}
+.barra img{height:38px}
+.barra .t{flex:1;min-width:0}
+.barra .t b{display:block;font-size:17px;color:var(--azul-osc)}
+.barra .t span{font-size:13px;color:var(--suave)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid var(--borde);background:var(--blanco);color:var(--tinta);font:inherit;font-size:14px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--azul);color:#fff;border-color:var(--azul)}
+.cuerpo{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto;padding:24px 18px 60px}
+nav.indice{position:sticky;top:80px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;background:var(--blanco);border:1px solid var(--borde);border-radius:12px;padding:12px}
+nav.indice b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--suave);margin:4px 6px 8px}
+nav.indice a{display:block;padding:5px 8px;border-radius:7px;color:var(--tinta);text-decoration:none;font-size:14px}
+nav.indice a.n2{font-weight:600;color:var(--azul-osc);margin-top:6px}
+nav.indice a.n3{padding-left:18px;color:#334155}
+nav.indice a:hover,nav.indice a.activo{background:var(--azul-pastel)}
+main{min-width:0}
+section.parte{background:var(--blanco);border:1px solid var(--borde);border-radius:14px;padding:6px 26px 22px;margin-bottom:22px}
+h2{font-size:24px;color:var(--azul-osc);border-bottom:2px solid var(--verde-pastel);padding-bottom:8px;margin:22px 0 12px}
+h3{font-size:19px;color:var(--verde-osc);margin:28px 0 8px}
+h3:target,h2:target{background:#fff7d6;border-radius:6px}
+p{margin:8px 0}
+ol,ul{padding-left:24px}
+li{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}
+th{background:var(--azul);color:#fff;text-align:left;padding:9px 10px}
+td{border-bottom:1px solid var(--borde);padding:9px 10px;vertical-align:top}
+tr:nth-child(even) td{background:#f8fafc}
+figure{margin:14px 0 18px}
+figure img{width:100%;height:auto;border:1px solid var(--borde);border-radius:10px;box-shadow:0 2px 10px rgba(15,23,42,.06);display:block}
+figcaption{font-size:14px;color:var(--suave);margin-top:6px;text-align:center}
+.wrap-tabla{overflow-x:auto}
+@media (max-width:860px){
+  .cuerpo{grid-template-columns:1fr;padding:14px 12px 40px;gap:14px}
+  nav.indice{position:static;max-height:none}
+  section.parte{padding:4px 14px 16px}
+  .barra{flex-wrap:wrap;gap:8px 10px;padding:8px 12px}
+  .barra img{height:32px}
+  .barra .t{order:3;flex-basis:100%}
+  .barra .t b{font-size:15px}
+  .barra .t span{display:none}
+  #btn-volver{margin-left:auto}
+  .btn.imp{display:none}
+}
+@media print{
+  .barra,nav.indice{display:none}
+  .cuerpo{display:block;padding:0}
+  section.parte{border:0;padding:0;break-inside:auto}
+  figure{break-inside:avoid}
+  h2{break-before:page}
+  section.parte:first-child h2{break-before:auto}
+  h3{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<header class="barra">
+  <img src="assets/logo-asa.png" alt="Ambiente y Salud">
+  <div class="t"><b>Instructivo del sistema</b><span>Panel administrativo, app del técnico y portal del hotel</span></div>
+  <button class="btn imp" id="btn-imprimir" type="button">🖨 Imprimir</button>
+  <a class="btn p" id="btn-volver" href="./">← Volver al panel</a>
+</header>
+<div class="cuerpo">
+  <nav class="indice"><b>Contenido</b><a class="n2" href="#sistema">1. Cómo está organizado el sistema</a><a class="n2" href="#panel">2. Panel administrativo</a><a class="n3" href="#entrar-panel">2.1 Entrar al panel</a><a class="n3" href="#plantas">2.2 Plantas (hoteles)</a><a class="n3" href="#dentro-planta">2.3 Dentro de una planta</a><a class="n3" href="#areas-puntos">2.4 Áreas y puntos de control</a><a class="n3" href="#cronograma">2.5 Cronograma</a><a class="n3" href="#solicitudes">2.6 Solicitudes de los hoteles</a><a class="n3" href="#recuento">2.7 Recuento de todos los hoteles</a><a class="n3" href="#accesos-hotel">2.8 Cuentas de acceso para los hoteles</a><a class="n3" href="#usuarios">2.9 Usuarios de ASA</a><a class="n2" href="#tecnico">3. App del técnico</a><a class="n3" href="#entrar-tecnico">3.1 Entrar e instalar</a><a class="n3" href="#inicio-tecnico">3.2 La pantalla de inicio</a><a class="n3" href="#lista-tecnico">3.3 Tu lista del día</a><a class="n3" href="#registrar">3.4 Registrar un punto</a><a class="n3" href="#no-se-pudo">3.5 Cuando no se pudo hacer</a><a class="n3" href="#buscar-cotejo">3.6 Buscar un punto y cotejo de fumigación</a><a class="n3" href="#sin-senal">3.7 Sin señal</a><a class="n3" href="#firma">3.8 Firma de recibido</a><a class="n3" href="#menu-tecnico">3.9 El menú</a><a class="n2" href="#hotel">4. Portal del hotel</a><a class="n3" href="#entrar-hotel">4.1 Entrar</a><a class="n3" href="#hoy">4.2 Hoy</a><a class="n3" href="#por-hacer">4.3 Por hacer</a><a class="n3" href="#enviar-habitaciones">4.4 Enviar habitaciones al técnico (por lotes)</a><a class="n3" href="#historial">4.5 Historial y recuento</a><a class="n3" href="#cronograma-hotel">4.6 Cronograma</a><a class="n2" href="#problemas">5. Problemas comunes</a></nav>
+  <main><section class="parte"><h2 id="sistema">1. Cómo está organizado el sistema</h2>
+<p>El sistema tiene tres partes que comparten los mismos datos: lo que el técnico registra en su teléfono aparece al momento en el panel y en el portal del hotel.</p>
+<div class="wrap-tabla"><table>
+<thead>
+<tr>
+<th>Parte</th>
+<th>Quién la usa</th>
+<th>Para qué</th>
+<th>Dónde se abre</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Panel administrativo</td>
+<td>Administración, operaciones y comercial de ASA</td>
+<td>Configurar plantas, áreas y puntos; programar el cronograma; dar seguimiento a solicitudes; ver el recuento; crear usuarios y cuentas de hotel</td>
+<td><strong>asa.solidpest.online/admin</strong>, en la computadora</td>
+</tr>
+<tr>
+<td>App del técnico</td>
+<td>Técnicos de ASA</td>
+<td>Escanear el QR de cada punto, registrar el servicio, las plagas y las fotos, y pedir la firma</td>
+<td><strong>asa.solidpest.online/tecnico</strong>, en el teléfono (se instala como app)</td>
+</tr>
+<tr>
+<td>Portal del hotel</td>
+<td>Calidad, ama de llaves y gerencia de cada hotel</td>
+<td>Ver lo que se hizo hoy y lo que falta, enviar habitaciones al técnico, ver el historial, el recuento y el cronograma</td>
+<td><strong>asa.solidpest.online/hotel</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Para entrar</strong> a cualquiera de las tres partes se usa un correo y una contraseña. Las cuentas del personal de ASA se crean en <em>Usuarios</em>; las de los hoteles, en <em>Accesos del hotel</em> (sección 2.8).</p>
+<p><strong>Los colores significan lo mismo en todas las pantallas:</strong> verde = hecho, rojo = por hacer, amarillo = no se pudo hacer (sigue pendiente), azul = elegido o enviado.</p></section><section class="parte"><h2 id="panel">2. Panel administrativo</h2>
+<p>El panel es donde se configura todo lo que luego usan el técnico y el hotel. El menú de la izquierda está dividido en Operación, Catálogos y Administración; cada persona ve solo los módulos que su rol permite. El botón <strong>❓ Ayuda</strong> de arriba abre esta guía en la parte del módulo donde estás.</p>
+<h3 id="entrar-panel">2.1 Entrar al panel</h3>
+<ol>
+<li>Abre <strong>asa.solidpest.online/admin</strong> en la computadora.</li>
+<li>Escribe tu correo y tu contraseña.</li>
+<li>Toca <strong>Entrar</strong>. Si fallas la clave 5 veces, el correo se bloquea 15 minutos.</li>
+</ol>
+<figure><img src="ayuda/p01.jpg" alt="Pantalla de entrada del panel" width="1600" height="1000" decoding="async"><figcaption>Entrada al panel administrativo.</figcaption></figure>
+<h3 id="plantas">2.2 Plantas (hoteles)</h3>
+<p>Cada hotel es una planta. Desde aquí se crean, se buscan y se abren.</p>
+<ol>
+<li>En el menú toca <strong>Plantas</strong>.</li>
+<li>Busca el hotel por nombre o por cliente.</li>
+<li>Toca la tarjeta del hotel para abrirlo.</li>
+<li>Para una nueva, toca <strong>+ Nueva planta</strong> y llena nombre, cliente, tipo y dirección.</li>
+</ol>
+<p>Los botones de arriba descargan en Excel <strong>todos los puntos</strong> o <strong>todas las áreas</strong> de todos los hoteles, y crean puntos desde un Excel de coordenadas GPS.</p>
+<figure><img src="ayuda/p02.jpg" alt="Lista de plantas" width="1600" height="1000" decoding="async"><figcaption>Plantas: buscador, botones de Excel y tarjetas de cada hotel.</figcaption></figure>
+<h3 id="dentro-planta">2.3 Dentro de una planta</h3>
+<p>Al abrir un hotel ves sus pestañas:</p>
+<ul>
+<li><strong>Servicios de hoy:</strong> lo que los técnicos registraron en el día, agrupado por tipo. Toca cualquier tarjeta para ver las preguntas, plagas y fotos.</li>
+<li><strong>Pendientes por área</strong> y <strong>No realizados:</strong> lo que falta y por qué no se pudo.</li>
+<li><strong>Puntos de control:</strong> la lista de puntos con su código, tipo, área, frecuencia y estrategia.</li>
+<li><strong>Días anteriores</strong>, <strong>Órdenes y firmas</strong> y <strong>Mapa</strong>.</li>
+<li><strong>Áreas:</strong> las zonas del hotel (cocina, buffet, villas…).</li>
+</ul>
+<p>El botón <strong>Generar reporte</strong> arma el PDF del servicio.</p>
+<figure><img src="ayuda/p03.jpg" alt="Servicios de hoy de una planta" width="1600" height="1000" decoding="async"><figcaption>Pestaña Servicios de hoy: resumen del día y tarjetas por tipo de servicio.</figcaption></figure>
+<h3 id="areas-puntos">2.4 Áreas y puntos de control</h3>
+<p><strong>Áreas.</strong> En la pestaña <strong>Áreas</strong>:</p>
+<ol>
+<li>Toca <strong>+ Área</strong> para crear una, o toca un área para cambiarle el nombre o eliminarla. El cambio llega solo a todos sus puntos.</li>
+<li>Usa <strong>Fusionar duplicadas</strong> si la misma área quedó escrita dos veces.</li>
+<li>Usa <strong>Mover puntos</strong> si unos puntos quedaron en el área equivocada.</li>
+</ol>
+<figure><img src="ayuda/p05.jpg" alt="Áreas de una planta" width="1600" height="1000" decoding="async"><figcaption>Pestaña Áreas: + Área, Fusionar duplicadas y Mover puntos.</figcaption></figure>
+<p><strong>Puntos.</strong> En la pestaña <strong>Puntos de control</strong>:</p>
+<ol>
+<li>Filtra por tipo y por área.</li>
+<li>Toca <strong>+ Punto</strong> para uno, o <strong>Crear en masa</strong> / <strong>Importar Excel</strong> para muchos.</li>
+<li>Marca varios puntos para cambiarles la <strong>frecuencia</strong> o la <strong>estrategia</strong> de una vez.</li>
+<li><strong>Imprimir QR</strong> y <strong>Etiquetas QR</strong> sacan las etiquetas para pegar en la pared. <strong>QR impreso</strong> asigna etiquetas que ya estaban impresas.</li>
+<li><strong>Dar de baja</strong> quita puntos sin borrar su historial.</li>
+</ol>
+<p>La columna <strong>Preguntas</strong> debe tener un número: un punto sin preguntas no le muestra nada que verificar al técnico.</p>
+<figure><img src="ayuda/p04.jpg" alt="Puntos de control de una planta" width="1600" height="1000" decoding="async"><figcaption>Pestaña Puntos de control: filtros, creación, etiquetas QR y cambios en masa.</figcaption></figure>
+<h3 id="cronograma">2.5 Cronograma</h3>
+<p>El cronograma es la programación de servicios de cada semana.</p>
+<ol>
+<li>En el menú toca <strong>Cronograma</strong>.</li>
+<li>Cambia de semana con las flechas ◀ ▶ y filtra por planta.</li>
+<li>Elige la vista: semanal, por planta o lista.</li>
+<li>Toca <strong>+ Servicio</strong> para agregar uno, o toca un servicio para editarlo.</li>
+<li>Para no escribir todo cada semana: <strong>Copiar semana anterior</strong>, <strong>Copiar semana a las siguientes</strong> o <strong>Subir Excel</strong>.</li>
+<li><strong>Servicios repetidos…</strong> junta los servicios escritos de forma distinta para que el calendario del hotel quede limpio.</li>
+</ol>
+<p>Lo que se programa aquí es lo que el hotel ve en su pestaña Cronograma.</p>
+<figure><img src="ayuda/p06.jpg" alt="Cronograma semanal" width="1600" height="1000" decoding="async"><figcaption>Cronograma: la semana con los servicios de cada planta, en su color.</figcaption></figure>
+<h3 id="solicitudes">2.6 Solicitudes de los hoteles</h3>
+<p>Aquí llega todo lo que piden los hoteles desde su portal: habitaciones, plagas y servicios.</p>
+<ol>
+<li>Toca <strong>Solicitudes</strong>. El globo rojo del menú indica cuántas hay sin abrir.</li>
+<li>Filtra por planta y por estado (abiertas, todas…).</li>
+<li>Toca una solicitud para ver el detalle, asignarla a un técnico y escribir mensajes al hotel.</li>
+<li>La columna <strong>Avance</strong> muestra cuántas habitaciones ya hizo el técnico.</li>
+</ol>
+<figure><img src="ayuda/p07.jpg" alt="Solicitudes de los hoteles" width="1600" height="1000" decoding="async"><figcaption>Solicitudes: las nuevas salen marcadas como NUEVA; el avance muestra lo hecho.</figcaption></figure>
+<h3 id="recuento">2.7 Recuento de todos los hoteles</h3>
+<p>El recuento dice, por hotel y por tipo de punto, cuántos puntos se trabajaron en un período.</p>
+<ol>
+<li>Toca <strong>Recuento</strong> y elige las fechas o un período.</li>
+<li>Cada casilla dice <em>realizados / puntos</em> y el porcentaje de cumplimiento.</li>
+<li>Toca un hotel para ver su detalle, ordénalos por menor cumplimiento o búscalos por nombre.</li>
+<li><strong>Imprimir</strong> saca la tabla en una hoja horizontal.</li>
+</ol>
+<figure><img src="ayuda/p08.jpg" alt="Recuento de todos los hoteles" width="1600" height="1000" decoding="async"><figcaption>Recuento: realizados / puntos por hotel y por tipo, con el cumplimiento.</figcaption></figure>
+<h3 id="accesos-hotel">2.8 Cuentas de acceso para los hoteles</h3>
+<p>Cada hotel entra a su portal con una cuenta que crea ASA.</p>
+<ol>
+<li>En el menú toca <strong>Accesos del hotel</strong>.</li>
+<li>Toca <strong>+ Nueva cuenta</strong>.</li>
+<li>Escribe el nombre de la persona, el correo y una contraseña de al menos 8 caracteres. El correo puede llevar tilde: el sistema la quita sola.</li>
+<li>Marca las plantas que esa cuenta puede ver.</li>
+<li>Toca <strong>Guardar</strong> y entrégale la clave por un canal seguro, junto con la dirección <strong>asa.solidpest.online/hotel</strong>.</li>
+</ol>
+<p>En la lista puedes ver el último acceso de cada cuenta, desactivarla o cambiarle las plantas.</p>
+<figure><img src="ayuda/p09.jpg" alt="Accesos del hotel" width="1600" height="1000" decoding="async"><figcaption>Accesos del hotel: cada cuenta con sus plantas y su último acceso.</figcaption></figure>
+<figure><img src="ayuda/p10.jpg" alt="Nueva cuenta de hotel" width="1600" height="1000" decoding="async"><figcaption>Nueva cuenta de hotel: nombre, correo, contraseña y plantas que puede ver.</figcaption></figure>
+<h3 id="usuarios">2.9 Usuarios de ASA</h3>
+<p>Solo el administrador entra a <strong>Usuarios</strong>.</p>
+<ol>
+<li>Toca <strong>+ Nuevo usuario</strong>.</li>
+<li>Escribe nombre, correo, contraseña y rol: administrador, operaciones, comercial o técnico.</li>
+<li>Para un técnico, vincúlalo a su ficha de empleado.</li>
+<li>Desde la lista puedes editar, cambiar la contraseña, dar de baja o eliminar.</li>
+</ol>
+<p>Los permisos de cada rol se ajustan en <strong>Configuración</strong>.</p>
+<figure><img src="ayuda/p11.jpg" alt="Usuarios del sistema" width="1600" height="1000" decoding="async"><figcaption>Usuarios: personal de ASA con su rol y estado.</figcaption></figure></section><section class="parte"><h2 id="tecnico">3. App del técnico</h2>
+<p>El técnico trabaja todo el día desde el teléfono: escanea cada punto, deja la evidencia y al final pide la firma. La ubicación debe estar activa durante su horario.</p>
+<h3 id="entrar-tecnico">3.1 Entrar e instalar</h3>
+<ol>
+<li>Abre <strong>asa.solidpest.online/tecnico</strong> en el teléfono.</li>
+<li>Escribe tu correo y tu contraseña y toca <strong>Entrar</strong>.</li>
+<li>En el menú del navegador toca <strong>Agregar a pantalla de inicio</strong> para tenerla como una app.</li>
+<li>Elige el hotel donde vas a trabajar.</li>
+</ol>
+<h3 id="inicio-tecnico">3.2 La pantalla de inicio</h3>
+<p>Arriba ves el hotel, la fecha y tu nombre. En verde, los puntos que realizaste hoy; a la derecha, los que te tocan. La barra muestra el avance de tu ruta.</p>
+<p>Desde los botones principales trabajas todo el día: <strong>Escanear punto</strong>, <strong>Buscar por nombre o habitación</strong>, <strong>Cotejo de fumigación</strong> y <strong>Firma de recibido</strong>.</p>
+<figure><img src="ayuda/t01.jpg" alt="Inicio de la app del técnico" width="1600" height="1060" decoding="async"><figcaption>Inicio: avance del día y botones principales.</figcaption></figure>
+<h3 id="lista-tecnico">3.3 Tu lista del día</h3>
+<p>Más abajo está tu lista, separada en <strong>Por hacer</strong> y <strong>Hechos</strong>. Cada punto muestra su código, su área y su tipo; tócalo para abrirlo.</p>
+<p>Usa los filtros para ver un solo tipo (por ejemplo Habitación o Registros). Con <strong>Quitar filtro</strong> vuelves a ver todo.</p>
+<figure><img src="ayuda/t03.jpg" alt="Lista del día y filtro por tipo" width="1600" height="1060" decoding="async"><figcaption>Lista del día (izquierda) y filtro por tipo de punto (derecha).</figcaption></figure>
+<h3 id="registrar">3.4 Registrar un punto</h3>
+<ol>
+<li>Toca <strong>Escanear punto</strong> y apunta la cámara al código QR. Si no se lee, tómale una foto o búscalo por nombre.</li>
+<li>Se abre la ficha: código, habitación, villa, piso y la última vez que se trabajó.</li>
+<li>Marca el estado del punto (por ejemplo <em>Todo bien</em> o <em>Con actividad</em>).</li>
+<li>Si hay plagas, marca el nivel de actividad y cuéntalas con los botones + y −.</li>
+<li>Llena el checklist: si se realizó el tratamiento, el tipo, las áreas y el producto. Lo que tiene asterisco (*) es obligatorio.</li>
+<li>Toma las fotos de evidencia o elígelas de la galería, escribe una observación si hace falta y toca <strong>Guardar inspección</strong>.</li>
+</ol>
+<figure><img src="ayuda/t06.jpg" alt="Escanear, ficha del punto y plagas" width="1600" height="1060" decoding="async"><figcaption>Pasos 1 a 4: escanear el QR, la ficha con el estado del punto y el conteo de plagas.</figcaption></figure>
+<figure><img src="ayuda/t07.jpg" alt="Checklist y fotos" width="1600" height="1060" decoding="async"><figcaption>Pasos 5 y 6: el checklist, las fotos y Guardar inspección.</figcaption></figure>
+<p>Lo que se marca en plagas es lo que sale en el reporte de plagas del hotel.</p>
+<h3 id="no-se-pudo">3.5 Cuando no se pudo hacer</h3>
+<ol>
+<li>Marca <strong>No pude entrar</strong> (o Dañado, No está, Lo reemplacé).</li>
+<li>Escoge el motivo, por ejemplo <em>El huésped estaba dentro</em>.</li>
+<li>Escribe con quién hablaste y toca <strong>Guardar inspección</strong>.</li>
+</ol>
+<p>El punto queda pendiente, en amarillo, y el hotel ve el motivo en su portal.</p>
+<figure><img src="ayuda/t10.jpg" alt="No se pudo hacer" width="1600" height="1060" decoding="async"><figcaption>No pude entrar: el motivo y con quién se habló.</figcaption></figure>
+<h3 id="buscar-cotejo">3.6 Buscar un punto y cotejo de fumigación</h3>
+<ul>
+<li><strong>Buscar:</strong> si un QR está dañado, toca <em>Buscar por nombre o habitación</em>, escribe el número o el área y toca el punto.</li>
+<li><strong>Cotejo de fumigación:</strong> marca de una sola vez los offices, carritos y registros trabajados, con el producto aplicado, sin escanearlos uno por uno.</li>
+</ul>
+<figure><img src="ayuda/t12.jpg" alt="Buscar y cotejo de fumigación" width="1600" height="1060" decoding="async"><figcaption>Buscar por nombre o habitación (izquierda) y cotejo de fumigación (derecha).</figcaption></figure>
+<h3 id="sin-senal">3.7 Sin señal</h3>
+<p>Lo que guardes sin señal se queda en el teléfono, en <strong>Por enviar</strong>, y se envía solo cuando vuelve la conexión. No borres la app ni cierres la sesión mientras haya algo por enviar.</p>
+<figure><img src="ayuda/t13.jpg" alt="Por enviar sin señal" width="1600" height="1060" decoding="async"><figcaption>Por enviar: lo guardado sin señal espera la conexión.</figcaption></figure>
+<h3 id="firma">3.8 Firma de recibido</h3>
+<ol>
+<li>Al terminar, entra en <strong>Firma de recibido</strong>.</li>
+<li>Escoge si firman todo lo pendiente o solo una parte (por ejemplo, el ama de llaves sus villas y el chef sus cocinas).</li>
+<li>Escribe el nombre y el cargo de quien recibe.</li>
+<li>Que firme con el dedo en el recuadro y toca <strong>Firmar</strong>.</li>
+</ol>
+<p>La orden queda finalizada y el hotel la ve en su portal.</p>
+<figure><img src="ayuda/t14.jpg" alt="Firma de recibido" width="1600" height="1060" decoding="async"><figcaption>Firma de recibido: qué se firma (izquierda) y el recuadro para firmar (derecha).</figcaption></figure>
+<h3 id="menu-tecnico">3.9 El menú</h3>
+<p>En el menú de los tres puntos (⋮) están los mensajes con la oficina, el mapa del hotel, el cronograma de la semana, chinche y código rosa, el chequeo del vehículo, cambiar de hotel y esta <strong>Ayuda</strong>.</p>
+<figure><img src="ayuda/t16.jpg" alt="Menú de la app" width="1600" height="1060" decoding="async"><figcaption>El menú de los tres puntos.</figcaption></figure></section><section class="parte"><h2 id="hotel">4. Portal del hotel</h2>
+<p>El portal es lo que ve el personal de cada hotel. Funciona en la computadora y en el teléfono, y muestra solo las plantas que ASA le asignó a esa cuenta. El ama de llaves puede tener menos pestañas que calidad.</p>
+<h3 id="entrar-hotel">4.1 Entrar</h3>
+<ol>
+<li>Abre <strong>asa.solidpest.online/hotel</strong>.</li>
+<li>Escribe el correo y la contraseña del hotel y toca <strong>Entrar</strong>. El correo funciona con o sin tilde.</li>
+<li>Si tu cuenta tiene personas autorizadas, después te pide confirmar con tu correo personal.</li>
+<li>Si tienes varios hoteles, cámbialo en el selector de arriba.</li>
+</ol>
+<figure><img src="ayuda/h01.jpg" alt="Entrada al portal del hotel" width="1600" height="1163" decoding="async"><figcaption>Entrada al portal del hotel.</figcaption></figure>
+<h3 id="hoy">4.2 Hoy</h3>
+<p>Muestra lo que se hizo en el día: servicios realizados, con actividad, individuos contados y lo que no se pudo hacer, con el nombre de los técnicos. Los servicios aparecen agrupados por tipo, con la hora y el resultado.</p>
+<figure><img src="ayuda/h02.jpg" alt="Pestaña Hoy" width="1600" height="1163" decoding="async"><figcaption>Hoy: resumen del día y servicios por tipo.</figcaption></figure>
+<h3 id="por-hacer">4.3 Por hacer</h3>
+<p>Cada habitación o punto aparece en un cuadro: verde = hecho, rojo = por hacer, amarillo = no se pudo.</p>
+<ol>
+<li>Elige el tipo (Habitación, Apertura…) y la villa o el área.</li>
+<li>Usa el filtro <strong>Todo / Solo lo que falta / Solo lo hecho</strong>.</li>
+<li>Toca <strong>Imprimir</strong> para sacar la lista de lo que tengas en pantalla, con fecha y nombre del hotel.</li>
+</ol>
+<figure><img src="ayuda/h03.jpg" alt="Pestaña Por hacer" width="1600" height="1163" decoding="async"><figcaption>Por hacer: cada habitación por villa y piso, con su color.</figcaption></figure>
+<h3 id="enviar-habitaciones">4.4 Enviar habitaciones al técnico (por lotes)</h3>
+<ol>
+<li>Entra en <strong>Solicitudes</strong> y toca <strong>Enviar habitaciones</strong>.</li>
+<li>Escribe los números (por ejemplo 4312, 4315, 4320-4325) o tócalos en la lista.</li>
+<li>En cada villa usa los atajos: <strong>Toda</strong>, <strong>Solo por hacer</strong> o <strong>Quitar</strong>.</li>
+<li>Elige cómo enviarlas:<ul>
+<li><strong>Por lotes:</strong> cada villa va en su propio lote y el técnico ve el avance de cada uno.</li>
+<li><strong>Todo en una sola solicitud.</strong></li>
+</ul>
+</li>
+<li>Elige la fecha de los lotes (misma fecha, un lote por día o manual), la urgencia y una nota opcional.</li>
+<li>Toca <strong>Enviar</strong>. El técnico las recibe al momento y cada habitación se pone en verde cuando la termina.</li>
+</ol>
+<figure><img src="ayuda/h05.jpg" alt="Enviar habitaciones: cómo enviarlas" width="1600" height="1163" decoding="async"><figcaption>Enviar habitaciones: números, por lotes o en una sola solicitud, y fechas.</figcaption></figure>
+<figure><img src="ayuda/h05b.jpg" alt="Enviar habitaciones: elegir por villa" width="1600" height="1163" decoding="async"><figcaption>Cada villa forma su lote; en azul las habitaciones elegidas.</figcaption></figure>
+<p>En la lista de <strong>Solicitudes</strong> ves cada lote con su avance (hechas y por hacer). Desde ahí también puedes <strong>Reportar una plaga</strong>.</p>
+<figure><img src="ayuda/h06.jpg" alt="Lotes enviados" width="1600" height="1163" decoding="async"><figcaption>Los lotes enviados, cada uno con su avance.</figcaption></figure>
+<h3 id="historial">4.5 Historial y recuento</h3>
+<ol>
+<li>Entra en <strong>Historial</strong> y elige el área, el tipo de tratamiento y las fechas (o un período).</li>
+<li>El <strong>Recuento</strong> dice, por tipo de punto, cuántos tiene el hotel, cuántos se trabajaron, cuántos no se pudo y el porcentaje de cumplimiento.</li>
+<li>Toca una fila del recuento para ver solo ese tipo.</li>
+<li><strong>Imprimir</strong> saca el tipo elegido; también están el reporte de auditoría (PDF) y el de no realizados.</li>
+</ol>
+<p>Más abajo están las plagas encontradas y cada servicio del período.</p>
+<figure><img src="ayuda/h07.jpg" alt="Historial y recuento" width="1600" height="2560" decoding="async"><figcaption>Historial: filtros, botones de impresión y la tabla de recuento.</figcaption></figure>
+<h3 id="cronograma-hotel">4.6 Cronograma</h3>
+<p>Muestra lo que ASA programó para el hotel, por año, mes, semana o fechas. Cada color es un tipo de servicio; toca un día para ver su semana abajo. <strong>Imprimir</strong> saca el calendario del mes en una hoja.</p>
+<figure><img src="ayuda/h08.jpg" alt="Cronograma del hotel" width="1600" height="2560" decoding="async"><figcaption>Cronograma del mes: cada color es un tipo de servicio.</figcaption></figure></section><section class="parte"><h2 id="problemas">5. Problemas comunes</h2>
+<div class="wrap-tabla"><table>
+<thead>
+<tr>
+<th>Situación</th>
+<th>Qué hacer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No me deja entrar: "Credenciales inválidas"</td>
+<td>Revisa el correo y la clave. Tras 5 intentos fallidos el correo queda bloqueado 15 minutos. Un administrador puede cambiar la contraseña desde <em>Usuarios</em> o <em>Accesos del hotel</em>.</td>
+</tr>
+<tr>
+<td>Un cambio nuevo no aparece</td>
+<td>Recarga la página con Ctrl+F5 (en el teléfono, cierra y vuelve a abrir la app).</td>
+</tr>
+<tr>
+<td>El QR de un punto no se lee</td>
+<td>En la app usa <em>Buscar por nombre o habitación</em>. Para reemplazar la etiqueta, imprime de nuevo su QR desde <em>Puntos de control</em>.</td>
+</tr>
+<tr>
+<td>El técnico no tenía señal</td>
+<td>Lo guardado queda en <em>Por enviar</em> y se envía solo al volver la conexión. No borrar la app ni cerrar sesión.</td>
+</tr>
+<tr>
+<td>El técnico no ve preguntas al abrir un punto</td>
+<td>El punto no tiene estrategia o su estrategia no tiene preguntas. Asígnale una en <em>Puntos de control</em>.</td>
+</tr>
+<tr>
+<td>Un área aparece repetida</td>
+<td>En la pestaña <em>Áreas</em> de la planta usa <em>Fusionar duplicadas</em>.</td>
+</tr>
+<tr>
+<td>Un servicio sale repetido en el cronograma del hotel</td>
+<td>En <em>Cronograma</em> usa <em>Servicios repetidos…</em> para unificar los nombres.</td>
+</tr>
+<tr>
+<td>El hotel no ve una planta</td>
+<td>En <em>Accesos del hotel</em> abre su cuenta y marca esa planta.</td>
+</tr>
+<tr>
+<td>Un usuario no ve un módulo del panel</td>
+<td>Ajusta los permisos de su rol en <em>Configuración</em>.</td>
+</tr>
+</tbody>
+</table></div></section></main>
+</div>
+<script>
+(function(){
+  window.addEventListener('load',function(){ if(location.hash){var t=document.getElementById(location.hash.slice(1)); if(t) t.scrollIntoView();} setTimeout(function(){document.documentElement.style.scrollBehavior='smooth';},300); });
+  var enlaces=[].slice.call(document.querySelectorAll('nav.indice a'));
+  var titulos=enlaces.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));}).filter(Boolean);
+  function marcar(){
+    var y=window.scrollY+100,actual=titulos[0];
+    titulos.forEach(function(t){if(t.offsetTop<=y)actual=t;});
+    enlaces.forEach(function(a){a.classList.toggle('activo',actual&&a.getAttribute('href')==='#'+actual.id);});
+  }
+  window.addEventListener('scroll',marcar,{passive:true});marcar();
+  document.getElementById('btn-imprimir').addEventListener('click',function(){window.print();});
+  var volver=document.getElementById('btn-volver');
+  volver.addEventListener('click',function(e){ if(history.length>1 && document.referrer && document.referrer.indexOf(location.host)>=0){e.preventDefault();history.back();} });
+})();
+</script>
+</body>
+</html>

@@ -401,6 +401,7 @@ function abrirMenu() {
     ["🏨 Cambiar de hotel", () => { if (location.hash === "#/hoteles") elegirHotel(); else location.hash = "#/hoteles"; }],
     ["↻ Sincronizar ahora", () => sincronizar(false)],
     ["⏳ Pendientes por enviar", () => { location.hash = "#/por-enviar"; }],
+    ["❓ Ayuda: cómo usar la app", () => { location.href = "ayuda.html"; }],
     ["🚪 Cerrar sesión", () => cerrarSesion()],
   ];
   const caja = document.createElement("div");

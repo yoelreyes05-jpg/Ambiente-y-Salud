@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ayuda · App del técnico · Ambiente y Salud</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icono.png">
+<style>
+:root{--azul:#32539C;--azul-osc:#24407C;--azul-pastel:#EAF0F8;--verde:#609C63;--verde-osc:#4A7D4D;--verde-pastel:#EDF5EE;
+--tinta:#1e293b;--suave:#64748b;--borde:#e2e8f0;--fondo:#f6f8fb;--blanco:#fff}
+*{box-sizing:border-box}
+html{scroll-padding-top:80px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:var(--fondo);line-height:1.55;font-size:16px}
+.barra{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--blanco);border-bottom:3px solid var(--azul)}
+.barra img{height:38px}
+.barra .t{flex:1;min-width:0}
+.barra .t b{display:block;font-size:17px;color:var(--azul-osc)}
+.barra .t span{font-size:13px;color:var(--suave)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid var(--borde);background:var(--blanco);color:var(--tinta);font:inherit;font-size:14px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--azul);color:#fff;border-color:var(--azul)}
+.cuerpo{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto;padding:24px 18px 60px}
+nav.indice{position:sticky;top:80px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;background:var(--blanco);border:1px solid var(--borde);border-radius:12px;padding:12px}
+nav.indice b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--suave);margin:4px 6px 8px}
+nav.indice a{display:block;padding:5px 8px;border-radius:7px;color:var(--tinta);text-decoration:none;font-size:14px}
+nav.indice a.n2{font-weight:600;color:var(--azul-osc);margin-top:6px}
+nav.indice a.n3{padding-left:18px;color:#334155}
+nav.indice a:hover,nav.indice a.activo{background:var(--azul-pastel)}
+main{min-width:0}
+section.parte{background:var(--blanco);border:1px solid var(--borde);border-radius:14px;padding:6px 26px 22px;margin-bottom:22px}
+h2{font-size:24px;color:var(--azul-osc);border-bottom:2px solid var(--verde-pastel);padding-bottom:8px;margin:22px 0 12px}
+h3{font-size:19px;color:var(--verde-osc);margin:28px 0 8px}
+h3:target,h2:target{background:#fff7d6;border-radius:6px}
+p{margin:8px 0}
+ol,ul{padding-left:24px}
+li{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}
+th{background:var(--azul);color:#fff;text-align:left;padding:9px 10px}
+td{border-bottom:1px solid var(--borde);padding:9px 10px;vertical-align:top}
+tr:nth-child(even) td{background:#f8fafc}
+figure{margin:14px 0 18px}
+figure img{width:100%;height:auto;border:1px solid var(--borde);border-radius:10px;box-shadow:0 2px 10px rgba(15,23,42,.06);display:block}
+figcaption{font-size:14px;color:var(--suave);margin-top:6px;text-align:center}
+.wrap-tabla{overflow-x:auto}
+@media (max-width:860px){
+  .cuerpo{grid-template-columns:1fr;padding:14px 12px 40px;gap:14px}
+  nav.indice{position:static;max-height:none}
+  section.parte{padding:4px 14px 16px}
+  .barra{flex-wrap:wrap;gap:8px 10px;padding:8px 12px}
+  .barra img{height:32px}
+  .barra .t{order:3;flex-basis:100%}
+  .barra .t b{font-size:15px}
+  .barra .t span{display:none}
+  #btn-volver{margin-left:auto}
+  .btn.imp{display:none}
+}
+@media print{
+  .barra,nav.indice{display:none}
+  .cuerpo{display:block;padding:0}
+  section.parte{border:0;padding:0;break-inside:auto}
+  figure{break-inside:avoid}
+  h2{break-before:page}
+  section.parte:first-child h2{break-before:auto}
+  h3{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<header class="barra">
+  <img src="logo-asa.png" alt="Ambiente y Salud">
+  <div class="t"><b>Ayuda · App del técnico</b><span>Cómo registrar tu trabajo del día</span></div>
+  <button class="btn imp" id="btn-imprimir" type="button">🖨 Imprimir</button>
+  <a class="btn p" id="btn-volver" href="./">← Volver a la app</a>
+</header>
+<div class="cuerpo">
+  <nav class="indice"><b>Contenido</b><a class="n2" href="#tecnico">3. App del técnico</a><a class="n3" href="#entrar-tecnico">Entrar e instalar</a><a class="n3" href="#inicio-tecnico">La pantalla de inicio</a><a class="n3" href="#lista-tecnico">Tu lista del día</a><a class="n3" href="#registrar">Registrar un punto</a><a class="n3" href="#no-se-pudo">Cuando no se pudo hacer</a><a class="n3" href="#buscar-cotejo">Buscar un punto y cotejo de fumigación</a><a class="n3" href="#sin-senal">Sin señal</a><a class="n3" href="#firma">Firma de recibido</a><a class="n3" href="#menu-tecnico">El menú</a><a class="n2" href="#problemas">4. Problemas comunes</a></nav>
+  <main><section class="parte"><h2 id="tecnico">3. App del técnico</h2>
+<p>El técnico trabaja todo el día desde el teléfono: escanea cada punto, deja la evidencia y al final pide la firma. La ubicación debe estar activa durante su horario.</p>
+<h3 id="entrar-tecnico">Entrar e instalar</h3>
+<ol>
+<li>Abre <strong>asa.solidpest.online/tecnico</strong> en el teléfono.</li>
+<li>Escribe tu correo y tu contraseña y toca <strong>Entrar</strong>.</li>
+<li>En el menú del navegador toca <strong>Agregar a pantalla de inicio</strong> para tenerla como una app.</li>
+<li>Elige el hotel donde vas a trabajar.</li>
+</ol>
+<h3 id="inicio-tecnico">La pantalla de inicio</h3>
+<p>Arriba ves el hotel, la fecha y tu nombre. En verde, los puntos que realizaste hoy; a la derecha, los que te tocan. La barra muestra el avance de tu ruta.</p>
+<p>Desde los botones principales trabajas todo el día: <strong>Escanear punto</strong>, <strong>Buscar por nombre o habitación</strong>, <strong>Cotejo de fumigación</strong> y <strong>Firma de recibido</strong>.</p>
+<figure><img src="ayuda/t01.jpg" alt="Inicio de la app del técnico" width="1600" height="1060" decoding="async"><figcaption>Inicio: avance del día y botones principales.</figcaption></figure>
+<h3 id="lista-tecnico">Tu lista del día</h3>
+<p>Más abajo está tu lista, separada en <strong>Por hacer</strong> y <strong>Hechos</strong>. Cada punto muestra su código, su área y su tipo; tócalo para abrirlo.</p>
+<p>Usa los filtros para ver un solo tipo (por ejemplo Habitación o Registros). Con <strong>Quitar filtro</strong> vuelves a ver todo.</p>
+<figure><img src="ayuda/t03.jpg" alt="Lista del día y filtro por tipo" width="1600" height="1060" decoding="async"><figcaption>Lista del día (izquierda) y filtro por tipo de punto (derecha).</figcaption></figure>
+<h3 id="registrar">Registrar un punto</h3>
+<ol>
+<li>Toca <strong>Escanear punto</strong> y apunta la cámara al código QR. Si no se lee, tómale una foto o búscalo por nombre.</li>
+<li>Se abre la ficha: código, habitación, villa, piso y la última vez que se trabajó.</li>
+<li>Marca el estado del punto (por ejemplo <em>Todo bien</em> o <em>Con actividad</em>).</li>
+<li>Si hay plagas, marca el nivel de actividad y cuéntalas con los botones + y −.</li>
+<li>Llena el checklist: si se realizó el tratamiento, el tipo, las áreas y el producto. Lo que tiene asterisco (*) es obligatorio.</li>
+<li>Toma las fotos de evidencia o elígelas de la galería, escribe una observación si hace falta y toca <strong>Guardar inspección</strong>.</li>
+</ol>
+<figure><img src="ayuda/t06.jpg" alt="Escanear, ficha del punto y plagas" width="1600" height="1060" decoding="async"><figcaption>Pasos 1 a 4: escanear el QR, la ficha con el estado del punto y el conteo de plagas.</figcaption></figure>
+<figure><img src="ayuda/t07.jpg" alt="Checklist y fotos" width="1600" height="1060" decoding="async"><figcaption>Pasos 5 y 6: el checklist, las fotos y Guardar inspección.</figcaption></figure>
+<p>Lo que se marca en plagas es lo que sale en el reporte de plagas del hotel.</p>
+<h3 id="no-se-pudo">Cuando no se pudo hacer</h3>
+<ol>
+<li>Marca <strong>No pude entrar</strong> (o Dañado, No está, Lo reemplacé).</li>
+<li>Escoge el motivo, por ejemplo <em>El huésped estaba dentro</em>.</li>
+<li>Escribe con quién hablaste y toca <strong>Guardar inspección</strong>.</li>
+</ol>
+<p>El punto queda pendiente, en amarillo, y el hotel ve el motivo en su portal.</p>
+<figure><img src="ayuda/t10.jpg" alt="No se pudo hacer" width="1600" height="1060" decoding="async"><figcaption>No pude entrar: el motivo y con quién se habló.</figcaption></figure>
+<h3 id="buscar-cotejo">Buscar un punto y cotejo de fumigación</h3>
+<ul>
+<li><strong>Buscar:</strong> si un QR está dañado, toca <em>Buscar por nombre o habitación</em>, escribe el número o el área y toca el punto.</li>
+<li><strong>Cotejo de fumigación:</strong> marca de una sola vez los offices, carritos y registros trabajados, con el producto aplicado, sin escanearlos uno por uno.</li>
+</ul>
+<figure><img src="ayuda/t12.jpg" alt="Buscar y cotejo de fumigación" width="1600" height="1060" decoding="async"><figcaption>Buscar por nombre o habitación (izquierda) y cotejo de fumigación (derecha).</figcaption></figure>
+<h3 id="sin-senal">Sin señal</h3>
+<p>Lo que guardes sin señal se queda en el teléfono, en <strong>Por enviar</strong>, y se envía solo cuando vuelve la conexión. No borres la app ni cierres la sesión mientras haya algo por enviar.</p>
+<figure><img src="ayuda/t13.jpg" alt="Por enviar sin señal" width="1600" height="1060" decoding="async"><figcaption>Por enviar: lo guardado sin señal espera la conexión.</figcaption></figure>
+<h3 id="firma">Firma de recibido</h3>
+<ol>
+<li>Al terminar, entra en <strong>Firma de recibido</strong>.</li>
+<li>Escoge si firman todo lo pendiente o solo una parte (por ejemplo, el ama de llaves sus villas y el chef sus cocinas).</li>
+<li>Escribe el nombre y el cargo de quien recibe.</li>
+<li>Que firme con el dedo en el recuadro y toca <strong>Firmar</strong>.</li>
+</ol>
+<p>La orden queda finalizada y el hotel la ve en su portal.</p>
+<figure><img src="ayuda/t14.jpg" alt="Firma de recibido" width="1600" height="1060" decoding="async"><figcaption>Firma de recibido: qué se firma (izquierda) y el recuadro para firmar (derecha).</figcaption></figure>
+<h3 id="menu-tecnico">El menú</h3>
+<p>En el menú de los tres puntos (⋮) están los mensajes con la oficina, el mapa del hotel, el cronograma de la semana, chinche y código rosa, el chequeo del vehículo, cambiar de hotel y esta <strong>Ayuda</strong>.</p>
+<figure><img src="ayuda/t16.jpg" alt="Menú de la app" width="1600" height="1060" decoding="async"><figcaption>El menú de los tres puntos.</figcaption></figure></section><section class="parte"><h2 id="problemas">4. Problemas comunes</h2>
+<div class="wrap-tabla"><table>
+<thead>
+<tr>
+<th>Situación</th>
+<th>Qué hacer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No me deja entrar</td>
+<td>Revisa el correo y la clave. Tras 5 intentos fallidos se bloquea 15 minutos; pide a la oficina que te cambie la contraseña.</td>
+</tr>
+<tr>
+<td>El QR no se lee</td>
+<td>Toca <em>No lee — tomar foto del QR</em> o <em>Buscar por nombre o habitación</em>. Avisa a la oficina para reponer la etiqueta.</td>
+</tr>
+<tr>
+<td>No tengo señal</td>
+<td>Sigue trabajando: lo guardado queda en <em>Por enviar</em> y se envía solo. No borres la app ni cierres la sesión.</td>
+</tr>
+<tr>
+<td>Al abrir un punto no salen preguntas</td>
+<td>Avisa a la oficina: a ese punto le falta su estrategia.</td>
+</tr>
+<tr>
+<td>La app se ve vieja o no carga</td>
+<td>Ciérrala y vuelve a abrirla con señal; se actualiza sola.</td>
+</tr>
+<tr>
+<td>No aparece un hotel</td>
+<td>Toca <em>Cambiar de hotel</em>. Si no está, la oficina debe asignártelo.</td>
+</tr>
+</tbody>
+</table></div></section></main>
+</div>
+<script>
+(function(){
+  window.addEventListener('load',function(){ if(location.hash){var t=document.getElementById(location.hash.slice(1)); if(t) t.scrollIntoView();} setTimeout(function(){document.documentElement.style.scrollBehavior='smooth';},300); });
+  var enlaces=[].slice.call(document.querySelectorAll('nav.indice a'));
+  var titulos=enlaces.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));}).filter(Boolean);
+  function marcar(){
+    var y=window.scrollY+100,actual=titulos[0];
+    titulos.forEach(function(t){if(t.offsetTop<=y)actual=t;});
+    enlaces.forEach(function(a){a.classList.toggle('activo',actual&&a.getAttribute('href')==='#'+actual.id);});
+  }
+  window.addEventListener('scroll',marcar,{passive:true});marcar();
+  document.getElementById('btn-imprimir').addEventListener('click',function(){window.print();});
+  var volver=document.getElementById('btn-volver');
+  volver.addEventListener('click',function(e){ if(history.length>1 && document.referrer && document.referrer.indexOf(location.host)>=0){e.preventDefault();history.back();} });
+})();
+</script>
+</body>
+</html>

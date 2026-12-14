@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ayuda · Portal del hotel · Ambiente y Salud</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/favicon.png">
+<style>
+:root{--azul:#32539C;--azul-osc:#24407C;--azul-pastel:#EAF0F8;--verde:#609C63;--verde-osc:#4A7D4D;--verde-pastel:#EDF5EE;
+--tinta:#1e293b;--suave:#64748b;--borde:#e2e8f0;--fondo:#f6f8fb;--blanco:#fff}
+*{box-sizing:border-box}
+html{scroll-padding-top:80px}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:var(--fondo);line-height:1.55;font-size:16px}
+.barra{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--blanco);border-bottom:3px solid var(--azul)}
+.barra img{height:38px}
+.barra .t{flex:1;min-width:0}
+.barra .t b{display:block;font-size:17px;color:var(--azul-osc)}
+.barra .t span{font-size:13px;color:var(--suave)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid var(--borde);background:var(--blanco);color:var(--tinta);font:inherit;font-size:14px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--azul);color:#fff;border-color:var(--azul)}
+.cuerpo{display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;max-width:1180px;margin:0 auto;padding:24px 18px 60px}
+nav.indice{position:sticky;top:80px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;background:var(--blanco);border:1px solid var(--borde);border-radius:12px;padding:12px}
+nav.indice b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--suave);margin:4px 6px 8px}
+nav.indice a{display:block;padding:5px 8px;border-radius:7px;color:var(--tinta);text-decoration:none;font-size:14px}
+nav.indice a.n2{font-weight:600;color:var(--azul-osc);margin-top:6px}
+nav.indice a.n3{padding-left:18px;color:#334155}
+nav.indice a:hover,nav.indice a.activo{background:var(--azul-pastel)}
+main{min-width:0}
+section.parte{background:var(--blanco);border:1px solid var(--borde);border-radius:14px;padding:6px 26px 22px;margin-bottom:22px}
+h2{font-size:24px;color:var(--azul-osc);border-bottom:2px solid var(--verde-pastel);padding-bottom:8px;margin:22px 0 12px}
+h3{font-size:19px;color:var(--verde-osc);margin:28px 0 8px}
+h3:target,h2:target{background:#fff7d6;border-radius:6px}
+p{margin:8px 0}
+ol,ul{padding-left:24px}
+li{margin:4px 0}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}
+th{background:var(--azul);color:#fff;text-align:left;padding:9px 10px}
+td{border-bottom:1px solid var(--borde);padding:9px 10px;vertical-align:top}
+tr:nth-child(even) td{background:#f8fafc}
+figure{margin:14px 0 18px}
+figure img{width:100%;height:auto;border:1px solid var(--borde);border-radius:10px;box-shadow:0 2px 10px rgba(15,23,42,.06);display:block}
+figcaption{font-size:14px;color:var(--suave);margin-top:6px;text-align:center}
+.wrap-tabla{overflow-x:auto}
+@media (max-width:860px){
+  .cuerpo{grid-template-columns:1fr;padding:14px 12px 40px;gap:14px}
+  nav.indice{position:static;max-height:none}
+  section.parte{padding:4px 14px 16px}
+  .barra{flex-wrap:wrap;gap:8px 10px;padding:8px 12px}
+  .barra img{height:32px}
+  .barra .t{order:3;flex-basis:100%}
+  .barra .t b{font-size:15px}
+  .barra .t span{display:none}
+  #btn-volver{margin-left:auto}
+  .btn.imp{display:none}
+}
+@media print{
+  .barra,nav.indice{display:none}
+  .cuerpo{display:block;padding:0}
+  section.parte{border:0;padding:0;break-inside:auto}
+  figure{break-inside:avoid}
+  h2{break-before:page}
+  section.parte:first-child h2{break-before:auto}
+  h3{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<header class="barra">
+  <img src="assets/logo-asa.png" alt="Ambiente y Salud">
+  <div class="t"><b>Ayuda · Portal del hotel</b><span>Cómo usar el portal de Ambiente y Salud</span></div>
+  <button class="btn imp" id="btn-imprimir" type="button">🖨 Imprimir</button>
+  <a class="btn p" id="btn-volver" href="./">← Volver al portal</a>
+</header>
+<div class="cuerpo">
+  <nav class="indice"><b>Contenido</b><a class="n2" href="#hotel">4. Portal del hotel</a><a class="n3" href="#entrar-hotel">Entrar</a><a class="n3" href="#hoy">Hoy</a><a class="n3" href="#por-hacer">Por hacer</a><a class="n3" href="#enviar-habitaciones">Enviar habitaciones al técnico (por lotes)</a><a class="n3" href="#historial">Historial y recuento</a><a class="n3" href="#cronograma-hotel">Cronograma</a><a class="n2" href="#problemas">3. Problemas comunes</a></nav>
+  <main><section class="parte"><h2 id="hotel">4. Portal del hotel</h2>
+<p>El portal es lo que ve el personal de cada hotel. Funciona en la computadora y en el teléfono, y muestra solo las plantas que ASA le asignó a esa cuenta. El ama de llaves puede tener menos pestañas que calidad.</p>
+<h3 id="entrar-hotel">Entrar</h3>
+<ol>
+<li>Abre <strong>asa.solidpest.online/hotel</strong>.</li>
+<li>Escribe el correo y la contraseña del hotel y toca <strong>Entrar</strong>. El correo funciona con o sin tilde.</li>
+<li>Si tu cuenta tiene personas autorizadas, después te pide confirmar con tu correo personal.</li>
+<li>Si tienes varios hoteles, cámbialo en el selector de arriba.</li>
+</ol>
+<figure><img src="ayuda/h01.jpg" alt="Entrada al portal del hotel" width="1600" height="1163" decoding="async"><figcaption>Entrada al portal del hotel.</figcaption></figure>
+<h3 id="hoy">Hoy</h3>
+<p>Muestra lo que se hizo en el día: servicios realizados, con actividad, individuos contados y lo que no se pudo hacer, con el nombre de los técnicos. Los servicios aparecen agrupados por tipo, con la hora y el resultado.</p>
+<figure><img src="ayuda/h02.jpg" alt="Pestaña Hoy" width="1600" height="1163" decoding="async"><figcaption>Hoy: resumen del día y servicios por tipo.</figcaption></figure>
+<h3 id="por-hacer">Por hacer</h3>
+<p>Cada habitación o punto aparece en un cuadro: verde = hecho, rojo = por hacer, amarillo = no se pudo.</p>
+<ol>
+<li>Elige el tipo (Habitación, Apertura…) y la villa o el área.</li>
+<li>Usa el filtro <strong>Todo / Solo lo que falta / Solo lo hecho</strong>.</li>
+<li>Toca <strong>Imprimir</strong> para sacar la lista de lo que tengas en pantalla, con fecha y nombre del hotel.</li>
+</ol>
+<figure><img src="ayuda/h03.jpg" alt="Pestaña Por hacer" width="1600" height="1163" decoding="async"><figcaption>Por hacer: cada habitación por villa y piso, con su color.</figcaption></figure>
+<h3 id="enviar-habitaciones">Enviar habitaciones al técnico (por lotes)</h3>
+<ol>
+<li>Entra en <strong>Solicitudes</strong> y toca <strong>Enviar habitaciones</strong>.</li>
+<li>Escribe los números (por ejemplo 4312, 4315, 4320-4325) o tócalos en la lista.</li>
+<li>En cada villa usa los atajos: <strong>Toda</strong>, <strong>Solo por hacer</strong> o <strong>Quitar</strong>.</li>
+<li>Elige cómo enviarlas:<ul>
+<li><strong>Por lotes:</strong> cada villa va en su propio lote y el técnico ve el avance de cada uno.</li>
+<li><strong>Todo en una sola solicitud.</strong></li>
+</ul>
+</li>
+<li>Elige la fecha de los lotes (misma fecha, un lote por día o manual), la urgencia y una nota opcional.</li>
+<li>Toca <strong>Enviar</strong>. El técnico las recibe al momento y cada habitación se pone en verde cuando la termina.</li>
+</ol>
+<figure><img src="ayuda/h05.jpg" alt="Enviar habitaciones: cómo enviarlas" width="1600" height="1163" decoding="async"><figcaption>Enviar habitaciones: números, por lotes o en una sola solicitud, y fechas.</figcaption></figure>
+<figure><img src="ayuda/h05b.jpg" alt="Enviar habitaciones: elegir por villa" width="1600" height="1163" decoding="async"><figcaption>Cada villa forma su lote; en azul las habitaciones elegidas.</figcaption></figure>
+<p>En la lista de <strong>Solicitudes</strong> ves cada lote con su avance (hechas y por hacer). Desde ahí también puedes <strong>Reportar una plaga</strong>.</p>
+<figure><img src="ayuda/h06.jpg" alt="Lotes enviados" width="1600" height="1163" decoding="async"><figcaption>Los lotes enviados, cada uno con su avance.</figcaption></figure>
+<h3 id="historial">Historial y recuento</h3>
+<ol>
+<li>Entra en <strong>Historial</strong> y elige el área, el tipo de tratamiento y las fechas (o un período).</li>
+<li>El <strong>Recuento</strong> dice, por tipo de punto, cuántos tiene el hotel, cuántos se trabajaron, cuántos no se pudo y el porcentaje de cumplimiento.</li>
+<li>Toca una fila del recuento para ver solo ese tipo.</li>
+<li><strong>Imprimir</strong> saca el tipo elegido; también están el reporte de auditoría (PDF) y el de no realizados.</li>
+</ol>
+<p>Más abajo están las plagas encontradas y cada servicio del período.</p>
+<figure><img src="ayuda/h07.jpg" alt="Historial y recuento" width="1600" height="2560" decoding="async"><figcaption>Historial: filtros, botones de impresión y la tabla de recuento.</figcaption></figure>
+<h3 id="cronograma-hotel">Cronograma</h3>
+<p>Muestra lo que ASA programó para el hotel, por año, mes, semana o fechas. Cada color es un tipo de servicio; toca un día para ver su semana abajo. <strong>Imprimir</strong> saca el calendario del mes en una hoja.</p>
+<figure><img src="ayuda/h08.jpg" alt="Cronograma del hotel" width="1600" height="2560" decoding="async"><figcaption>Cronograma del mes: cada color es un tipo de servicio.</figcaption></figure></section><section class="parte"><h2 id="problemas">3. Problemas comunes</h2>
+<div class="wrap-tabla"><table>
+<thead>
+<tr>
+<th>Situación</th>
+<th>Qué hacer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No me deja entrar</td>
+<td>Revisa el correo y la clave. Tras 5 intentos fallidos se bloquea 15 minutos. Ambiente y Salud puede cambiarte la contraseña.</td>
+</tr>
+<tr>
+<td>No veo uno de nuestros hoteles</td>
+<td>Pide a Ambiente y Salud que lo agregue a tu cuenta.</td>
+</tr>
+<tr>
+<td>No veo una pestaña (por ejemplo Historial)</td>
+<td>Tu perfil no la tiene activa; Ambiente y Salud puede habilitarla.</td>
+</tr>
+<tr>
+<td>Un cambio nuevo no aparece</td>
+<td>Recarga la página con Ctrl+F5 (en el teléfono, cierra y vuelve a abrir).</td>
+</tr>
+<tr>
+<td>Una habitación sigue en rojo aunque se hizo</td>
+<td>Revisa la fecha elegida y pregunta al técnico si quedó <em>Por enviar</em> por falta de señal.</td>
+</tr>
+</tbody>
+</table></div></section></main>
+</div>
+<script>
+(function(){
+  window.addEventListener('load',function(){ if(location.hash){var t=document.getElementById(location.hash.slice(1)); if(t) t.scrollIntoView();} setTimeout(function(){document.documentElement.style.scrollBehavior='smooth';},300); });
+  var enlaces=[].slice.call(document.querySelectorAll('nav.indice a'));
+  var titulos=enlaces.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));}).filter(Boolean);
+  function marcar(){
+    var y=window.scrollY+100,actual=titulos[0];
+    titulos.forEach(function(t){if(t.offsetTop<=y)actual=t;});
+    enlaces.forEach(function(a){a.classList.toggle('activo',actual&&a.getAttribute('href')==='#'+actual.id);});
+  }
+  window.addEventListener('scroll',marcar,{passive:true});marcar();
+  document.getElementById('btn-imprimir').addEventListener('click',function(){window.print();});
+  var volver=document.getElementById('btn-volver');
+  volver.addEventListener('click',function(e){ if(history.length>1 && document.referrer && document.referrer.indexOf(location.host)>=0){e.preventDefault();history.back();} });
+})();
+</script>
+</body>
+</html>

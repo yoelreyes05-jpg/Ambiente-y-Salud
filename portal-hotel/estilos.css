@@ -78,6 +78,11 @@ img{max-width:100%}
   font-size:12.5px;color:var(--suave);
 }
 .btn-salir:hover{background:var(--rojo-claro);border-color:#fecaca;color:var(--rojo)}
+.btn-ayuda{
+  background:#EAF0F8;border:1px solid #BAC9E1;border-radius:8px;padding:7px 12px;
+  font-size:12.5px;color:#24407C;font-weight:600;cursor:pointer;
+}
+.btn-ayuda:hover{background:#32539C;border-color:#32539C;color:#fff}
 
 .pestanas{
   display:flex;gap:2px;background:var(--blanco);border-bottom:1px solid var(--borde);

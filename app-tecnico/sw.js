@@ -11,7 +11,7 @@
 //    inspección pendiente de enviar; un caché genérico aquí solo serviría para
 //    mostrarle al técnico datos viejos sin avisarle.
 
-const VERSION = "asa-tecnico-v39";
+const VERSION = "asa-tecnico-v40";
 const CAPARAZON = [
   "./",
   "./index.html",
@@ -29,6 +29,7 @@ const CAPARAZON = [
   "./manifest.json",
   "./logo-asa.png",
   "./jsQR.js",
+  "./ayuda.html",
   // Visor de PDF para los mapas. Se guarda con el caparazón porque el plano se
   // consulta justo donde no hay señal: sótanos, cuartos de máquinas, áreas
   // verdes. Sin esto, el mapa solo abriría con cobertura.

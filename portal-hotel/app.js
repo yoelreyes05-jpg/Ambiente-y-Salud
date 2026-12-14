@@ -193,6 +193,7 @@ function pintarMarco() {
       </select>
       <div class="quien">
         <span>${esc(USUARIO?.nombre || "")}</span>
+        <button class="btn-ayuda" id="btn-ayuda" title="Cómo usar el portal">❓ Ayuda</button>
         <button class="btn-salir" id="btn-salir">Salir</button>
       </div>
     </header>
@@ -205,6 +206,11 @@ function pintarMarco() {
     `;
 
   $("#btn-salir").addEventListener("click", () => salir());
+  // Ayuda en la parte de la pestaña abierta
+  $("#btn-ayuda").addEventListener("click", () => {
+    const sec = { hoy: "hoy", pendientes: "por-hacer", ordenes: "enviar-habitaciones", historial: "historial", cronograma: "cronograma-hotel" }[PESTANA] || "hotel";
+    window.open(`ayuda.html#${sec}`, "_blank", "noopener");
+  });
   $("#sel-planta").addEventListener("change", (e) => {
     PLANTA = PLANTAS.find((p) => p.id === e.target.value);
     guardarJSON("asa_portal_planta", PLANTA);

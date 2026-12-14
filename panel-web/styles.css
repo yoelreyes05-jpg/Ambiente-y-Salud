@@ -119,6 +119,10 @@ a{color:var(--asa-cyan-dark)}
   background:none;border:1px solid var(--border);border-radius:7px;padding:6px 12px;font-size:12.5px;color:var(--text-muted);
 }
 .btn-logout:hover{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+.btn-ayuda{
+  background:var(--asa-azul-pastel);border:1px solid var(--asa-azul-claro);border-radius:7px;padding:6px 12px;font-size:12.5px;color:var(--asa-azul-osc);font-weight:600;cursor:pointer;
+}
+.btn-ayuda:hover{background:var(--asa-azul);border-color:var(--asa-azul);color:#fff}
 
 .content{flex:1;padding:22px;overflow-y:auto}
 
