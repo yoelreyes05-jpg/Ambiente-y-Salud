@@ -202,8 +202,9 @@ function imprimirRecuento() {
   const logo = new URL("assets/logo-asa.png", location.href).href;
   v.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Recuento de plantas · ${esc(RC.desde)} a ${esc(RC.hasta)}</title>
   <style>
-    @page { size: letter landscape; margin: 9mm; }
+    @page { margin: 8mm; }
     body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; color:#1c2433; margin:0; padding:9mm; font-size:10.5px }
+    .hoja { width:1000px }
     .cab { display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #4A7D4D; padding-bottom:6px; margin-bottom:8px }
     .cab img { height:38px } .cab h1 { margin:0; font-size:17px; color:#24407C } .cab p { margin:2px 0 0; color:#5b6474 }
     .kpis { display:flex; gap:8px; margin:0 0 8px } .kpis div { border:1px solid #d6dce8; border-radius:7px; padding:4px 10px }
@@ -215,19 +216,37 @@ function imprimirRecuento() {
     .rc-c b { font-size:10.5px } .rc-c span { color:#64748b; font-size:9px } .rc-s { font-size:8.5px; color:#64748b }
     .rc-p { font-weight:800; font-size:9.5px } .rc-p.grande { font-size:11px } .ok { color:#2e7d32 } .med { color:#b45309 } .mal { color:#c62828 }
     .rc-na { color:#b6bec9 } .cero { background:#fdecea } .rc-tot td { background:#f5f7fb; font-weight:800 } .rc-ult { white-space:nowrap }
-    tr { break-inside:avoid } * { -webkit-print-color-adjust:exact; print-color-adjust:exact }
+    tr { break-inside:avoid } thead { display:table-header-group } * { -webkit-print-color-adjust:exact; print-color-adjust:exact }
     .aviso { background:#EAF0F8; border:1px solid #BAC9E1; padding:8px 10px; border-radius:6px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center }
     .aviso button { background:#32539C; color:#fff; border:0; border-radius:6px; padding:7px 12px; font-weight:700; cursor:pointer }
     @media print { .aviso { display:none } body { padding:0 } }
   </style></head><body>
     <div class="aviso"><span>Para PDF elige <em>Guardar como PDF</em>.</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>
-    <div class="cab"><div><h1>Recuento de inspecciones por planta</h1><p>Del ${esc(fechaL(RC.desde))} al ${esc(fechaL(RC.hasta))} · realizados / puntos del hotel y % de cumplimiento</p></div><img src="${esc(logo)}"></div>
+    <div class="hoja" id="hoja"><div class="cab"><div><h1>Recuento de inspecciones por planta</h1><p>Del ${esc(fechaL(RC.desde))} al ${esc(fechaL(RC.hasta))} · realizados / puntos del hotel y % de cumplimiento</p></div><img src="${esc(logo)}"></div>
     <div class="kpis">
       <div><b>${plantas.length}</b><span>plantas</span></div><div><b>${nRC(g.puntos)}</b><span>puntos</span></div>
       <div><b>${nRC(g.realizados)}</b><span>realizados</span></div><div><b>${nRC(g.servicios)}</b><span>servicios</span></div>
       <div><b>${nRC(g.no_realizados)}</b><span>no se pudo</span></div><div><b class="${claseRC(g.cumplimiento)}">${g.cumplimiento}%</b><span>cumplimiento</span></div>
     </div>
-    ${tablaRecuentoRC(plantas, true)}
+    ${tablaRecuentoRC(plantas, true)}</div>
+    <style id="ajuste"></style>
+    <script>
+      // Encoge la hoja para que quepa en UNA página, sea horizontal o vertical (el Chrome de Android
+      // no respeta "landscape"). Si con letra muy pequeña no cabe, se ajusta solo al ancho y sigue en otra página.
+      function ajustar() {
+        var h = document.getElementById("hoja"), alto = h.scrollHeight, ancho = h.scrollWidth;
+        var mm = 96 / 25.4, corto = 186 * mm, largo = 255 * mm, MIN = 0.5;
+        function cabe(w, a) { return Math.min(1, Math.min(w / ancho, a / alto) * 0.97); }
+        function z(w, a) { var f = cabe(w, a); return f < MIN ? Math.min(0.75, (w / ancho) * 0.97) : f; }
+        // Se elige la orientación en que la hoja sale más grande (en PC el navegador la respeta)
+        var hor = cabe(largo, corto), ver = cabe(corto, largo);
+        var orient = (hor >= ver || Math.max(hor, ver) < MIN) ? "landscape" : "portrait";
+        document.getElementById("ajuste").textContent = "@page { size: " + orient + "; margin: 8mm }" +
+          "@media print and (orientation: landscape) { .hoja { zoom:" + z(largo, corto).toFixed(3) + " } }" +
+          "@media print and (orientation: portrait) { .hoja { zoom:" + z(corto, largo).toFixed(3) + " } }";
+      }
+      ajustar(); window.addEventListener("load", ajustar);
+    <\/script>
   </body></html>`);
   v.document.close();
 }
