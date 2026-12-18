@@ -784,14 +784,14 @@ const MOTIVO_CORTO = {
 async function pantallaEscanear() {
   app().innerHTML = `
     <div class="escaner">
-      <video id="video" playsinline muted></video>
+      <video id="video" playsinline webkit-playsinline muted autoplay></video>
       <div class="mira"></div>
       <div class="pie">
         <p id="pista">Apunta al código QR del punto</p>
         <button class="btn secundario" id="cerrar">Cancelar</button>
         <label class="btn secundario" style="margin-top:8px;display:flex;align-items:center;justify-content:center">
           📷 No lee — tomar foto del QR
-          <input type="file" id="foto-qr" accept="image/*" capture="environment" hidden />
+          <input type="file" id="foto-qr" accept="image/*" capture="environment" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden" />
         </label>
         <button class="btn secundario" id="a-buscar" style="margin-top:8px">🔍 El código no se lee — buscar por nombre</button>
       </div>
@@ -827,14 +827,41 @@ async function pantallaEscanear() {
   };
   window.addEventListener("hashchange", detener, { once: true });
 
+  // iPhone (Safari y Chrome usan el mismo motor): sin HTTPS o dentro de otra
+  // app (WhatsApp, Instagram…) no hay cámara en vivo.
+  if (!navigator.mediaDevices?.getUserMedia) {
+    $("#pista").innerHTML = "Este navegador no da acceso a la cámara en vivo.<br>Usa <b>📷 tomar foto del QR</b> o abre la app en Safari.";
+    return;
+  }
   try {
-    flujo = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
-    });
+    try {
+      flujo = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+    } catch (e) {
+      if (e?.name === "NotAllowedError" || e?.name === "SecurityError") throw e;
+      // Algunos iPhone rechazan las medidas pedidas: se pide la cámara sin condiciones
+      flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "environment" } });
+    }
+    if (!activo) return detener();
+    video.setAttribute("playsinline", ""); video.setAttribute("autoplay", ""); video.muted = true;
     video.srcObject = flujo;
-    await video.play();
-  } catch {
-    $("#pista").textContent = "No se pudo abrir la cámara. Busca el punto por nombre.";
+    try { await video.play(); }
+    catch {
+      // iOS a veces exige un toque para arrancar el video
+      $("#pista").textContent = "Toca la pantalla para encender la cámara";
+      await new Promise((ok) => document.querySelector(".escaner").addEventListener("click", ok, { once: true }));
+      await video.play();
+      $("#pista").textContent = "Apunta al código QR del punto";
+    }
+  } catch (e) {
+    const iphone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    $("#pista").innerHTML = e?.name === "NotAllowedError"
+      ? (iphone
+        ? "La cámara está bloqueada para esta página.<br>Ve a <b>Ajustes → Safari → Cámara → Permitir</b> (o Ajustes → Chrome → Cámara), recarga y vuelve a intentar.<br>Mientras tanto usa <b>📷 tomar foto del QR</b>."
+        : "La cámara está bloqueada para esta página. Permítela en el candado de la barra de direcciones y recarga.")
+      : "No se pudo abrir la cámara. Usa <b>📷 tomar foto del QR</b> o busca el punto por nombre.";
     return;
   }
 
@@ -842,45 +869,64 @@ async function pantallaEscanear() {
     const token = extraerToken(texto);
     if (!token) {
       $("#pista").textContent = "Ese código no es de un punto de control.";
-      return;
+      return false;
     }
     vibrar([50, 40, 50]);
     detener();
     sessionStorage.setItem("asa_origen_qr", "escaneo");
     location.hash = `#/p/${encodeURIComponent(token)}`;
+    return true;
   };
 
-  // BarcodeDetector es nativo y rapidísimo (Android/Chrome). Donde no existe
-  // —iPhone, sobre todo— se cae a jsQR sobre un canvas.
+  // BarcodeDetector nativo (Android/Chrome) solo si de verdad lee QR. En iPhone
+  // puede existir pero sin formatos o fallar siempre: entonces se usa jsQR.
+  let detector = null;
   if ("BarcodeDetector" in window) {
     try {
-      const detector = new BarcodeDetector({ formats: ["qr_code"] });
-      const mirar = async () => {
-        if (!activo) return;
-        try {
-          const codigos = await detector.detect(video);
-          if (codigos.length) return abrir(codigos[0].rawValue);
-        } catch {}
-        requestAnimationFrame(mirar);
-      };
-      return requestAnimationFrame(mirar);
-    } catch {}
+      const formatos = await BarcodeDetector.getSupportedFormats?.();
+      if (!formatos || formatos.includes("qr_code")) detector = new BarcodeDetector({ formats: ["qr_code"] });
+    } catch { detector = null; }
   }
+  if (!detector) await cargarJsQR();
 
-  await cargarJsQR();
   const lienzo = document.createElement("canvas");
   const ctx = lienzo.getContext("2d", { willReadFrequently: true });
-  const mirar = () => {
+  let vuelta = 0, fallos = 0, ocupado = false;
+  // jsQR con el cuadro reducido (rápido en iPhone): un turno el centro, donde
+  // está la mira, y otro la imagen completa.
+  const leerConJsQR = () => {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh || !window.jsQR) return null;
+    const centro = vuelta % 2 === 0;
+    const lado = centro ? Math.min(vw, vh) * 0.75 : 0;
+    const sx = centro ? (vw - lado) / 2 : 0, sy = centro ? (vh - lado) / 2 : 0;
+    const sw = centro ? lado : vw, sh = centro ? lado : vh;
+    const k = Math.min(1, (centro ? 640 : 900) / Math.max(sw, sh));
+    lienzo.width = Math.round(sw * k); lienzo.height = Math.round(sh * k);
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, lienzo.width, lienzo.height);
+    const img = ctx.getImageData(0, 0, lienzo.width, lienzo.height);
+    return window.jsQR(img.data, img.width, img.height, { inversionAttempts: vuelta % 6 === 5 ? "attemptBoth" : "dontInvert" })?.data || null;
+  };
+  const mirar = async () => {
     if (!activo) return;
-    if (video.readyState === video.HAVE_ENOUGH_DATA && window.jsQR) {
-      lienzo.width = video.videoWidth;
-      lienzo.height = video.videoHeight;
-      ctx.drawImage(video, 0, 0, lienzo.width, lienzo.height);
-      const img = ctx.getImageData(0, 0, lienzo.width, lienzo.height);
-      const codigo = window.jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
-      if (codigo?.data) return abrir(codigo.data);
+    if (!ocupado && video.readyState >= 2 && video.videoWidth) {
+      ocupado = true; vuelta++;
+      try {
+        let texto = null;
+        if (detector) {
+          try { const r = await detector.detect(video); texto = r[0]?.rawValue || null; fallos = 0; }
+          catch { if (++fallos > 15) { detector = null; await cargarJsQR(); } }
+        } else texto = leerConJsQR();
+        if (texto && abrir(texto)) return;
+      } catch {}
+      ocupado = false;
     }
-    requestAnimationFrame(mirar);
+    // Si la cámara se cortó (llamada, app en segundo plano) se avisa
+    if (flujo.getVideoTracks().every((t) => t.readyState === "ended")) {
+      $("#pista").innerHTML = "La cámara se apagó. Toca <b>Cancelar</b> y vuelve a escanear.";
+      return;
+    }
+    setTimeout(() => requestAnimationFrame(mirar), detector ? 0 : 60);
   };
   requestAnimationFrame(mirar);
 }
@@ -1854,7 +1900,12 @@ async function pantallaSolicitud(id) {
 // Prueba varios tamaños porque jsQR falla con fotos de 12 MP y con QR chicos.
 // ─────────────────────────────────────────────────────────────────────────
 async function leerQRDeFoto(archivo) {
-  const bitmap = await createImageBitmap(archivo);
+  let bitmap;
+  try { bitmap = await createImageBitmap(archivo); }
+  catch {
+    // Safari viejo: se carga como imagen normal
+    bitmap = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = URL.createObjectURL(archivo); });
+  }
   if ("BarcodeDetector" in window) {
     try {
       const r = await new BarcodeDetector({ formats: ["qr_code"] }).detect(bitmap);
