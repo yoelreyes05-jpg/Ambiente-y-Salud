@@ -918,3 +918,18 @@ tr.sem-fila-amarillo{background:#fefce8}
 .rc-det-t td{padding:4px 6px;border-bottom:1px solid #eef1f6}
 .rc-det-t td:first-child{text-align:left;font-weight:600}
 
+
+/* ── Técnicos → Asistencia ───────────────────────────────────────────── */
+.asis-sub .subtab{font-size:12.5px;padding:6px 12px}
+.asis-nota{background:var(--asa-azul-pastel);border:1px solid var(--asa-azul-claro);border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:14px}
+.asis-sw{position:relative;display:inline-block;width:42px;height:24px;cursor:pointer;vertical-align:middle}
+.asis-sw input{opacity:0;width:0;height:0;position:absolute}
+.asis-sw i{position:absolute;inset:0;background:#cfd6e0;border-radius:20px;transition:background .15s}
+.asis-sw i:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.asis-sw input:checked + i{background:var(--asa-verde)}
+.asis-sw input:checked + i:after{left:21px}
+.asis-sw input:focus-visible + i{outline:2px solid var(--asa-azul);outline-offset:2px}
+tr.asis-off td{color:#9aa4b2}
+.asis-nav-n{margin-left:auto;background:var(--danger);color:#fff;border-radius:10px;font-size:11px;font-weight:800;padding:1px 7px}
+.asis-ajustes label{display:flex;align-items:center;gap:6px;font-size:13px;margin-right:14px}
+.asis-ajustes input[type=number]{padding:5px 7px;border:1px solid var(--border);border-radius:6px;font-size:13px}

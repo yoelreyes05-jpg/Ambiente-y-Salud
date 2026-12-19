@@ -80,6 +80,7 @@ import rastreoRouter from "./routes/rastreo.js";
 import chatRouter from "./routes/chat.js";
 import puntosGpsRouter from "./routes/puntosGps.js";
 import incentivosRouter from "./routes/incentivos.js";
+import asistenciaRouter from "./routes/asistencia.js";
 import firmasRouter from "./routes/firmas.js";
 import { readFileSync } from "fs";
 const VERSION_API = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
@@ -148,6 +149,7 @@ app.use("/config", configuracionRouter);
 app.use("/auditoria", auditoriaRouter);
 app.use("/firmas", firmasRouter);            // orden del día del técnico: en proceso → firmada (finalizada)
 app.use("/incentivos", incentivosRouter);      // Técnicos → Evaluación e Incentivos (pago del día 5)
+app.use("/asistencia", asistenciaRouter);      // Técnicos → Asistencia: entrada y salida con el QR del hotel
 
 // Flota y transportación (el resto del módulo, ya con token)
 app.use("/flota", flotaRouter);

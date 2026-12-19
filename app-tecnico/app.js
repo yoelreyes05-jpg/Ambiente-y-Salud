@@ -504,6 +504,7 @@ async function pantallaRuta() {
     </div>
     <div class="progreso"><span style="width:${pct}%"></span></div>
 
+    <div id="asis-estado"></div>
     <button class="btn grande" id="btn-escanear">📷 Escanear punto</button>
     <button class="btn secundario" id="btn-buscar">🔍 Buscar por nombre o habitación</button>
     <button class="btn secundario" id="btn-cotejo">☑️ Cotejo de fumigación (offices, carritos, registros…)</button>
@@ -516,6 +517,7 @@ async function pantallaRuta() {
   if (!cuerpo.isConnected) return; // el técnico ya navegó a otra pantalla
 
   $("#btn-escanear", cuerpo)?.addEventListener("click", () => (location.hash = "#/escanear"));
+  if (typeof pintarEstadoAsistencia === "function") pintarEstadoAsistencia($("#asis-estado", cuerpo));
   $("#btn-buscar", cuerpo)?.addEventListener("click", () => (location.hash = "#/buscar"));
   $("#btn-cotejo", cuerpo)?.addEventListener("click", () => (location.hash = "#/cotejo"));
   $("#btn-firma", cuerpo)?.addEventListener("click", () => (location.hash = "#/firma"));
@@ -805,6 +807,14 @@ async function pantallaEscanear() {
     $("#pista").textContent = "Leyendo la foto…";
     try {
       const texto = await leerQRDeFoto(archivo);
+      const asis = typeof tokenAsistencia === "function" && tokenAsistencia(texto);
+      if (asis) {
+        vibrar([50, 40, 50]);
+        activo = false;
+        flujo?.getTracks().forEach((t) => t.stop());
+        location.hash = `#/asis/${asis}`;
+        return;
+      }
       const token = texto && extraerToken(texto);
       if (!token) { $("#pista").textContent = "No se encontró un QR en la foto. Acércate más y que salga nítido."; return; }
       vibrar([50, 40, 50]);
@@ -866,6 +876,14 @@ async function pantallaEscanear() {
   }
 
   const abrir = (texto) => {
+    // QR de asistencia del hotel (entrada / salida)
+    const asis = typeof tokenAsistencia === "function" && tokenAsistencia(texto);
+    if (asis) {
+      vibrar([50, 40, 50]);
+      detener();
+      location.hash = `#/asis/${asis}`;
+      return true;
+    }
     const token = extraerToken(texto);
     if (!token) {
       $("#pista").textContent = "Ese código no es de un punto de control.";
@@ -2019,7 +2037,7 @@ function enrutar() {
 
   if (!TOKEN) {
     // Un QR escaneado sin sesión abierta se recuerda para abrirlo tras entrar
-    if (ruta.startsWith("p/")) sessionStorage.setItem("asa_destino", location.hash);
+    if (ruta.startsWith("p/") || ruta.startsWith("asis/")) sessionStorage.setItem("asa_destino", location.hash);
     return pantallaLogin();
   }
 
@@ -2044,6 +2062,8 @@ function enrutar() {
   // la planta, así que va antes de la comprobación de SITIO de más abajo.
   if (ruta === "chequeo") return pantallaChequeo();
   if (ruta === "chat") return pantallaChat();
+  // Asistencia: no depende del hotel elegido (el QR dice cuál es)
+  if (ruta.startsWith("asis/")) return pantallaAsistencia(ruta.slice(5));
   if (ruta.startsWith("plano/")) return pantallaPlano(ruta.slice(6));
   if (ruta === "escanear") return pantallaEscanear();
   if (ruta === "buscar") {
@@ -2079,12 +2099,13 @@ async function arrancar() {
   await actualizarContadorPendientes();
   enrutar();
   sincronizar(true);
+  if (typeof enviarColaAsistencia === "function") enviarColaAsistencia();
   // Ubicación para el panel ("Técnicos en vivo"), solo con la app abierta
   if (TOKEN && typeof iniciarRastreo === "function") iniciarRastreo();
   // Aviso de mensajes nuevos de la oficina
   if (TOKEN && typeof vigilarMensajes === "function") vigilarMensajes();
   // Reintento periódico por si el navegador no soporta Background Sync
-  setInterval(() => sincronizar(true), 60_000);
+  setInterval(() => { sincronizar(true); if (typeof enviarColaAsistencia === "function") enviarColaAsistencia(); }, 60_000);
 }
 
 document.addEventListener("DOMContentLoaded", arrancar);

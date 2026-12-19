@@ -649,3 +649,19 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--verde); bor
 .firma-area:last-child{border-bottom:none}
 .firma-area input{width:20px;height:20px}
 .firma-area small{margin-left:auto;color:var(--gris-600)}
+
+/* ── Asistencia (entrada / salida con el QR del hotel) ───────────────── */
+.asis-reloj { font-size: 44px; font-weight: 800; color: var(--azul-osc, #24407C); text-align: center; margin: 10px 0 2px; }
+.asis-horario { text-align: center; margin: 0 0 10px; color: var(--gris-600); }
+.asis-caja { border-radius: 10px; padding: 11px 12px; font-size: 14px; margin: 10px 0 14px; border: 1px solid; }
+.asis-caja.verde { background: #EDF5EE; border-color: #b9dabb; color: #2e6b31; }
+.asis-caja.ambar { background: #fef3e0; border-color: #f3cf93; color: #92400e; }
+.asis-caja.gris { background: var(--gris-100, #f1f5f9); border-color: var(--gris-200); color: var(--gris-600); }
+.asis-ok { text-align: center; padding: 26px 10px 18px; }
+.asis-ok .asis-icono { font-size: 64px; }
+.asis-ok h2 { margin: 6px 0 0; font-size: 22px; }
+.asis-ok.salida h2 { color: var(--rojo); }
+.asis-ok p { margin: 4px 0; color: var(--gris-600); }
+.asis-ok .asis-nota { font-size: 14px; margin-top: 10px; }
+.asis-estado { border-left: 5px solid #609C63; margin-bottom: 12px; }
+.asis-estado.gris { border-left-color: var(--ambar, #d97706); }

@@ -350,6 +350,7 @@ function renderShell() {
   $("#btn-ayuda").addEventListener("click", () => abrirAyuda());
   navigate("dashboard");
   if (typeof iniciarAvisoChatPanel === "function") iniciarAvisoChatPanel();
+  if (typeof iniciarAvisoAsistencia === "function") iniciarAvisoAsistencia();
 }
 
 // Instructivo: se abre en otra pestaña, en la parte del módulo donde está la persona

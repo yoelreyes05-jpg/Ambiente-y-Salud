@@ -64,7 +64,7 @@ export function metros(a, b) {
 // Hoteles con su centro y radio. Si la planta no tiene lat/lng, se usa el
 // centro del plano georreferenciado. Se guarda 10 minutos en memoria.
 let HOTELES = { t: 0, lista: [] };
-async function hoteles() {
+export async function hoteles() {
   if (Date.now() - HOTELES.t < 10 * 60 * 1000) return HOTELES.lista;
   const [sitios, planos] = await Promise.all([
     supabase.from("asa_sitios").select("*"),

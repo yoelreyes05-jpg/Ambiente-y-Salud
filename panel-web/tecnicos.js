@@ -20,6 +20,7 @@ let TEC_DATOS = null;
 
 // Pestañas del módulo: Actividad (lo de siempre), Evaluación e Incentivos
 // (incentivos.js). Evaluación: admin y operaciones; Incentivos: solo admin.
+// Asistencia (asistencia.js): entrada y salida con el QR del hotel; admin y operaciones.
 let TEC_SUB = "actividad";
 
 async function viewTecnicos(content) {
@@ -27,6 +28,7 @@ async function viewTecnicos(content) {
   const tabs = [["actividad", "📊 Actividad"]];
   if (["admin", "operaciones"].includes(rol)) tabs.push(["evaluacion", "📝 Evaluación"]);
   if (rol === "admin") tabs.push(["incentivos", "💵 Incentivos"]);
+  if (["admin", "operaciones"].includes(rol)) tabs.push(["asistencia", "🕒 Asistencia"]);
   if (!tabs.some(([k]) => k === TEC_SUB)) TEC_SUB = "actividad";
   content.innerHTML = `
     ${tabs.length > 1 ? `<div class="subtabs">${tabs.map(([k, l]) => `<div class="subtab ${TEC_SUB === k ? "active" : ""}" data-t="${k}">${l}</div>`).join("")}</div>` : ""}
@@ -35,6 +37,7 @@ async function viewTecnicos(content) {
   const zona = $("#tec-pestana");
   if (TEC_SUB === "evaluacion") return viewEvaluacion(zona);
   if (TEC_SUB === "incentivos") return viewIncentivos(zona);
+  if (TEC_SUB === "asistencia") return viewAsistencia(zona);
   return viewActividadTecnicos(zona);
 }
 
