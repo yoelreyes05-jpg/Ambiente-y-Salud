@@ -1550,10 +1550,19 @@ router.post("/", requireRol("operaciones", "comercial"), async (req, res) => {
   // escribir (conserva su historial y su QR) en vez de chocar con "ya existe":
   // dar de baja no borra, y el código seguía ocupado aunque no se viera.
   const { data: previo } = await supabase.from("asa_puntos_control")
-    .select("id, activo").eq("sitio_id", sitio_id).eq("codigo_visible", fila.codigo_visible).maybeSingle();
-  if (previo && !previo.activo) {
+    .select("id, activo, area_id, asa_areas(nombre, activo), asa_tipos_punto(nombre)").eq("sitio_id", sitio_id).eq("codigo_visible", fila.codigo_visible).maybeSingle();
+  // Activo pero escondido: su área fue eliminada (dada de baja). Se trata igual
+  // que un punto dado de baja: se pone donde se pidió y vuelve a verse.
+  const escondido = previo?.activo && previo.area_id && previo.asa_areas && previo.asa_areas.activo === false;
+  if (previo?.activo && !escondido) {
+    const donde = [previo.asa_areas?.nombre ? `en el área "${previo.asa_areas.nombre}"` : "sin área asignada", previo.asa_tipos_punto?.nombre ? `como ${previo.asa_tipos_punto.nombre}` : ""].filter(Boolean).join(", ");
+    return res.status(409).json({ error: true, existente: previo.id,
+      mensaje: `${fila.codigo_visible} ya existe y está activo ${donde}. Búscalo con ese código en la lista de puntos del hotel.` });
+  }
+  if (previo && (!previo.activo || escondido)) {
     const cambios = { ...fila, activo: true };
     delete cambios.sitio_id;
+    if (escondido && !cambios.area_id) cambios.area_id = null;   // su área ya no existe: queda "Sin área" y se ve
     if (!req.body.qr_token) delete cambios.qr_token;   // sin etiqueta nueva, sigue la suya
     const { data: rev, error: eRev } = await supabase.from("asa_puntos_control").update(cambios).eq("id", previo.id).select().single();
     if (eRev) return res.status(500).json({ error: true, mensaje: mensajeAmable(eRev) });
@@ -1614,16 +1623,42 @@ router.post("/masivo", requireRol("operaciones"), async (req, res) => {
     });
   }
 
-  const { data, error } = await supabase.from("asa_puntos_control").insert(filas).select();
-  if (error) return res.status(500).json({ error: true, mensaje: mensajeAmable(error) });
+  // Códigos que ya existen en la planta: los dados de baja (o escondidos en un
+  // área eliminada) se reactivan aquí; los que están activos se saltan y se
+  // avisan. Antes cualquiera de los dos hacía fallar toda la carga con "ya existe".
+  const { data: yaHay, error: eYa } = await supabase.from("asa_puntos_control")
+    .select("id, codigo_visible, activo, area_id, asa_areas(activo)")
+    .eq("sitio_id", sitio_id).in("codigo_visible", filas.map((f) => f.codigo_visible));
+  if (eYa) return res.status(500).json({ error: true, mensaje: eYa.message });
+  const porCodigo = new Map((yaHay || []).map((p) => [p.codigo_visible, p]));
+  const nuevas = [], reactivados = [], omitidos = [];
+  for (const f of filas) {
+    const p = porCodigo.get(f.codigo_visible);
+    if (!p) { nuevas.push(f); continue; }
+    const escondido = p.activo && p.area_id && p.asa_areas?.activo === false;
+    if (p.activo && !escondido) { omitidos.push(f.codigo_visible); continue; }
+    const cambios = { activo: true, area_id: f.area_id, tipo_punto_id: f.tipo_punto_id, frecuencia: f.frecuencia, ...(f.nombre ? { nombre: f.nombre } : {}), ...(f.numero_habitacion ? { numero_habitacion: f.numero_habitacion } : {}) };
+    const { data: rev, error: eRev } = await supabase.from("asa_puntos_control").update(cambios).eq("id", p.id).select().single();
+    if (eRev) return res.status(500).json({ error: true, mensaje: mensajeAmable(eRev) });
+    reactivados.push(rev);
+  }
+  let data = [];
+  if (nuevas.length) {
+    const r = await supabase.from("asa_puntos_control").insert(nuevas).select();
+    if (r.error) return res.status(500).json({ error: true, mensaje: mensajeAmable(r.error) });
+    data = r.data || [];
+  }
 
   logAccion(req, {
     accion: "crear",
     modulo: "puntos",
     registroId: sitio_id,
-    descripcion: `${data.length} puntos de tipo ${tipo.nombre} (${armarCodigo(pre, Number(desde), pegado, cifras)}...)`,
+    descripcion: `${data.length} puntos de tipo ${tipo.nombre} (${armarCodigo(pre, Number(desde), pegado, cifras)}...)` +
+      (reactivados.length ? ` · ${reactivados.length} reactivados` : "") + (omitidos.length ? ` · ${omitidos.length} ya existían` : ""),
   });
-  res.status(201).json({ creados: data.length, puntos: data.map((p) => ({ ...p, url_qr: urlQR(p.qr_token) })) });
+  const todos = [...data, ...reactivados];
+  res.status(201).json({ creados: data.length, reactivados: reactivados.length, ya_existian: omitidos,
+    puntos: todos.map((p) => ({ ...p, url_qr: urlQR(p.qr_token) })) });
 });
 
 // POST /puntos/masivo-areas — varios tipos × varias áreas de una vez

@@ -285,6 +285,8 @@ router.post("/:id/areas", requireRol("comercial", "operaciones"), async (req, re
       nivel: a.nivel || null,
       descripcion: a.descripcion || null,
       orden: a.orden ?? i,
+      // Si el área existía pero estaba eliminada (baja lógica), vuelve a verse
+      activo: true,
       // Bloque / villa (40_bloques_villas.sql). Solo si viene: así una base sin
       // la migración sigue aceptando áreas nuevas.
       ...(a.agrupacion !== undefined ? { agrupacion: a.agrupacion || null } : {}),

@@ -939,7 +939,7 @@ function modalPuntosMasivo(sitioId, areas, tipos, onSaved) {
         frecuencia: fd.get("frecuencia"),
       });
       closeModal();
-      toast(`${r.creados} puntos creados`);
+      toast(`${r.creados} puntos creados${r.reactivados ? ` · ${r.reactivados} reactivados (estaban dados de baja)` : ""}${r.ya_existian?.length ? ` · ${r.ya_existian.length} ya existían: ${r.ya_existian.slice(0, 8).join(", ")}${r.ya_existian.length > 8 ? "…" : ""}` : ""}`);
       onSaved?.();
     },
   });
