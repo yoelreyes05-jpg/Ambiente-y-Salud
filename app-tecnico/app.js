@@ -677,7 +677,8 @@ function listaDelDia(caja, pendientes, realizados) {
         .map((area) => `
           <div class="grupo-area sub">${esc(area)} · ${grupos[area].length}</div>
           ${grupos[area]
-            .sort((a, b) => (b.intento ? 1 : 0) - (a.intento ? 1 : 0))
+            .sort((a, b) => (b.intento ? 1 : 0) - (a.intento ? 1 : 0) ||
+              String(a.codigo_visible || "").localeCompare(String(b.codigo_visible || ""), "es", { numeric: true }))
             .map((p) => filaPunto(p, false))
             .join("")}`)
         .join("")
